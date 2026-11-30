@@ -84,6 +84,37 @@
         return mask ? new Uint8Array(mask) : null;
     }
 
+    function isToolActive() {
+        return Boolean(
+            window.PhotoCookSelectionInteraction?.active
+        );
+    }
+
+
+    // Returns a copy of the current selection for regional adjustments.
+// A selection is usable for a new adjustment only while the tool is open.
+    function getAdjustmentMask(layer) {
+        if (!isToolActive()) return null;
+
+        const mask = masks.get(layer);
+
+        if (!mask || !hasSelection(layer)) return null;
+
+        return new Uint8Array(mask);
+    }
+
+    function notifyToolStateChange(layer, active) {
+        if (!layer || !masks.has(layer)) return;
+
+        updateRevision(layer);
+
+        dispatchChange(
+            layer,
+            masks.get(layer),
+            active ? 'tool-open' : 'tool-close'
+        );
+    }
+
     // Always returns the original, unfeathered selection.
     function getBaseMask(layer) {
         const mask = baseMasks.get(layer);
@@ -448,6 +479,8 @@
         invert,
         clear,
         clearAll,
+        getAdjustmentMask,
+        notifyToolStateChange,
         destroyLayer
     };
 })();

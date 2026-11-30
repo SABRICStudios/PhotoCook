@@ -205,9 +205,65 @@ window.PhotoCookAdjust = (() => {
         return String(Math.round(value));
     }
 
-    function saveAdjustments(changes) {
-        if (!targetLayer || !targetLayer.img || targetLayer.type === 'text') return;
+function getActiveRegionMask() {
+    if (!targetLayer) return null;
 
+    return window.PhotoCookSelectionEngine?.getAdjustmentMask(targetLayer) || null;
+}
+
+function getRegionRecord(layer, mask, create = false) {
+    if (!layer || !mask) return null;
+
+    if (!Array.isArray(layer.regionAdjustments)) {
+        layer.regionAdjustments = [];
+    }
+
+    // Find an existing region with an identical mask.
+    let record = layer.regionAdjustments.find(item => {
+        if (!item?.mask || item.mask.length !== mask.length) {
+            return false;
+        }
+
+        for (let i = 0; i < mask.length; i++) {
+            if (item.mask[i] !== mask[i]) return false;
+        }
+
+        return true;
+    });
+
+    if (!record && create) {
+        record = {
+            mask: new Uint8Array(mask),
+            adjustments: {}
+        };
+
+        layer.regionAdjustments.push(record);
+    }
+
+    return record || null;
+}
+
+    function saveAdjustments(changes) {
+        if (!targetLayer || !targetLayer.img || targetLayer.type === 'text') {
+            return;
+        }
+
+        const mask = getActiveRegionMask();
+
+        // Selection Tool open with an active selection:
+        // save changes specifically to that region.
+        if (mask) {
+            const record = getRegionRecord(targetLayer, mask, true);
+
+            record.adjustments = {
+                ...(record.adjustments || {}),
+                ...changes
+            };
+
+            return;
+        }
+
+        // Otherwise save changes globally.
         targetLayer.adjustments = {
             ...(targetLayer.adjustments || {}),
             ...changes
@@ -226,9 +282,32 @@ window.PhotoCookAdjust = (() => {
     }
 
     function resetAll() {
-        values = { ...DEFAULTS };
+        if (!targetLayer) return;
 
-        if (targetLayer) targetLayer.adjustments = {};
+        const mask = getActiveRegionMask();
+
+        if (mask) {
+            // Remove only this region's adjustments.
+            // Other regions and global adjustments remain untouched.
+            const record = getRegionRecord(targetLayer, mask);
+
+            if (record) {
+                const index = targetLayer.regionAdjustments.indexOf(record);
+
+                if (index !== -1) {
+                    targetLayer.regionAdjustments.splice(index, 1);
+                }
+            }
+
+            values = {
+                ...DEFAULTS,
+                ...(targetLayer.adjustments || {})
+            };
+        } else {
+            // Reset global adjustments only.
+            targetLayer.adjustments = {};
+            values = { ...DEFAULTS };
+        }
 
         updateSlider();
         notifyChange();
@@ -331,10 +410,21 @@ window.PhotoCookAdjust = (() => {
             return;
         }
 
-        values = {
-            ...DEFAULTS,
+        const globalAdjustments = {
             ...(manager.getSelectedLayerAdjustments() || {})
         };
+
+        const activeMask = getActiveRegionMask();
+        const regionRecord = activeMask
+            ? getRegionRecord(layer, activeMask)
+            : null;
+
+        values = {
+            ...DEFAULTS,
+            ...globalAdjustments,
+            ...(regionRecord?.adjustments || {})
+        };
+
 
         if (window.PhotoCookCrop?.close) window.PhotoCookCrop.close();
         if (window.PhotoCookText?.close) window.PhotoCookText.close();

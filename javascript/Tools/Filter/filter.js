@@ -102,6 +102,103 @@
         return true;
     }
 
+
+    function getActiveRegionSelection(layer) {
+        const selectionOpen = Boolean(
+            window.PhotoCookSelectionInteraction?.active
+        );
+
+        if (!selectionOpen) return null;
+
+        const engine = window.PhotoCookSelectionEngine;
+
+        if (!engine?.getSelectionInfo) return null;
+
+        const info = engine.getSelectionInfo(layer);
+
+        if (
+            !info ||
+            !info.mask ||
+            !info.width ||
+            !info.height
+        ) {
+            return null;
+        }
+
+        return {
+            mask: new Uint8Array(info.mask),
+            width: info.width,
+            height: info.height,
+            revision: info.revision
+        };
+    }
+
+
+    function findMatchingRegionFilter(layer, selection) {
+        const regions = Array.isArray(layer.regionFilters)
+            ? layer.regionFilters
+            : [];
+
+        for (let i = regions.length - 1; i >= 0; i--) {
+            const region = regions[i];
+
+            if (
+                !region?.mask ||
+                region.width !== selection.width ||
+                region.height !== selection.height ||
+                region.mask.length !== selection.mask.length
+            ) {
+                continue;
+            }
+
+            let matches = true;
+
+            for (let p = 0; p < selection.mask.length; p++) {
+                if (region.mask[p] !== selection.mask[p]) {
+                    matches = false;
+                    break;
+                }
+            }
+
+            if (matches) return region;
+        }
+
+        return null;
+    }
+
+
+    function applyFilterToCurrentTarget(layer, filters, filterIntensity, preset = null) {
+        const selection = getActiveRegionSelection(layer);
+
+        if (selection) {
+            if (!Array.isArray(layer.regionFilters)) {
+                layer.regionFilters = [];
+            }
+
+            layer.regionFilters.push({
+                id: `region-filter-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                mask: selection.mask,
+                width: selection.width,
+                height: selection.height,
+                filters: [...filters],
+                intensity: filterIntensity,
+                adjustments: preset?.adjustments
+                    ? { ...preset.adjustments }
+                    : null
+            });
+
+        } else {
+            layer.filters = [...filters];
+            layer.activeFilter = filters[0] || "none";
+            layer.filterIntensity = filterIntensity;
+
+            clearPresetAdjustments(layer);
+        }
+
+        Processor().invalidate(layer);
+        redraw();
+    }
+
     function clearPresetAdjustments(layer) {
         layer.filterPresetString = "none";
         layer.filterPresetAdjustments = null;
@@ -128,23 +225,41 @@
         if (!refreshLayer()) return;
 
         if (name === "none") {
-            activeLayer.filters = [];
-            activeLayer.activeFilter = "none";
-            activeLayer.filterIntensity = 100;
-            clearPresetAdjustments(activeLayer);
-        } else {
-            activeLayer.filters = [name];
-            activeLayer.activeFilter = name;
-            activeLayer.filterIntensity = intensity;
-            clearPresetAdjustments(activeLayer);
-        }
+            const selection = getActiveRegionSelection(activeLayer);
 
-        intensity = Number(activeLayer.filterIntensity);
+            if (selection) {
+                // Remove effects from the selected region only.
+                activeLayer.regionFilters =
+                    (activeLayer.regionFilters || []).filter(region => {
+                        return !(
+                            region.width === selection.width &&
+                            region.height === selection.height &&
+                            region.mask.length === selection.mask.length &&
+                            region.mask.every((value, index) =>
+                                value === selection.mask[index]
+                            )
+                        );
+                    });
+
+            } else {
+                // Reset global filters only.
+                activeLayer.filters = [];
+                activeLayer.activeFilter = "none";
+                activeLayer.filterIntensity = 100;
+                clearPresetAdjustments(activeLayer);
+            }
+
+        } else {
+            applyFilterToCurrentTarget(
+                activeLayer,
+                [name],
+                intensity
+            );
+        }
 
         Processor().invalidate(activeLayer);
         redraw();
 
-        // Update selected filter border immediately.
         panel.querySelectorAll(".pc-filter-card[data-filter]").forEach(card => {
             const selected = card.dataset.filter === name;
 
@@ -152,7 +267,6 @@
             card.setAttribute("aria-pressed", String(selected));
         });
 
-        // Refresh the filter panel.
         renderFilters();
     }
 
@@ -160,21 +274,16 @@
     function applyPreset(preset) {
         if (!refreshLayer() || !preset) return;
 
-        activeLayer.activePresetId = preset.id;
-        activeLayer.filters = [...preset.filters];
-        activeLayer.activeFilter = preset.filters[0] || "none";
-        activeLayer.filterIntensity = preset.intensity ?? 100;
-
-        activeLayer.filterPresetAdjustments = {
-            ...(preset.adjustments || {})
-        };
-
-        activeLayer.filterPresetString = makeFilterString(
-            preset.adjustments || {}
+        applyFilterToCurrentTarget(
+            activeLayer,
+            preset.filters,
+            preset.intensity ?? 100,
+            preset
         );
 
-        Processor().invalidate(activeLayer);
-        redraw();
+        if (!getActiveRegionSelection(activeLayer)) {
+            activeLayer.activePresetId = preset.id;
+        }
 
         closePanel();
     }
@@ -221,7 +330,17 @@
         const activeFilter = activeFilters.size
             ? null
             : "none";
-        intensity = Number(activeLayer.filterIntensity ?? 100);
+        const selection = getActiveRegionSelection(activeLayer);
+
+        if (selection) {
+            const region = findMatchingRegionFilter(activeLayer, selection);
+
+            intensity = region
+                ? Number(region.intensity ?? 100)
+                : 100;
+        } else {
+            intensity = Number(activeLayer.filterIntensity ?? 100);
+        }
 
         const imageSource =
             activeLayer.img.currentSrc ||
@@ -675,7 +794,19 @@
             if (!refreshLayer()) return;
 
             if (Processor().getFilterList(activeLayer).length) {
-                activeLayer.filterIntensity = intensity;
+                const selection = getActiveRegionSelection(activeLayer);
+
+                if (selection) {
+                    const regions = activeLayer.regionFilters || [];
+
+                    const lastRegion = regions[regions.length - 1];
+
+                    if (lastRegion) {
+                        lastRegion.intensity = intensity;
+                    }
+                } else {
+                    activeLayer.filterIntensity = intensity;
+                }
 
                 Processor().invalidate(activeLayer);
                 redraw();

@@ -34,9 +34,23 @@ window.PhotoCookLayerManager = (() => {
             height: drawHeight,
             isSelected: true,
             handleBounds: null,
-            adjustments: {}
+
+            // Global adjustments.
+            adjustments: {},
+
+            // Adjustments applied to individual regions.
+            regionAdjustments: [],
+
+            // Global filters.
+            filters: [],
+            activeFilter: "none",
+            filterIntensity: 100,
+
+            // Filters applied to individual regions.
+            regionFilters: []
         };
 
+        
         imageLayers.push(newLayer);
         return newLayer;
     }

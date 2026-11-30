@@ -45,8 +45,6 @@
             { id: 'polygon', label: 'Polygon', icon: '⬡' },
             { id: 'brush', label: 'Brush', icon: '✎' },
             { id: 'wand', label: 'Magic Wand', icon: '✧' },
-            { id: 'subject', label: 'Select Subject', icon: '♙' },
-            { id: 'eyedropper', label: 'Eyedropper', icon: '⌁' }
         ],
 
         init() {
@@ -110,7 +108,7 @@
                         <div class="selection-section">
                             <div class="selection-section-heading">
                                 <span>TOOLS</span>
-                                <span class="selection-tool-count">08</span>
+                                <span class="selection-tool-count">06</span>
                             </div>
 
                             <div class="selection-mode-grid">
@@ -605,7 +603,7 @@
         },
 
         shouldApplySelection(toolName) {
-            if (!toolName) return false;
+            if (!toolName || !this.isOpen) return false;
 
             return this.selectionAwareTools.has(
                 String(toolName).toLowerCase()

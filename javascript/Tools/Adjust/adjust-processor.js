@@ -339,66 +339,7 @@ window.PhotoCookAdjustProcessor = (() => {
         }
     }
 
-
-    function getProcessedImage(layer) {
-        if (!layer?.img || layer.type === 'text') {
-            return layer?.img || null;
-        }
-
-        const settings = layer.adjustments || {};
-
-        const values = KEYS.map(name => {
-            const value = Number(settings[name] ?? 0);
-            return Number.isFinite(value) ? value : 0;
-        });
-
-        const image = layer.img;
-
-        const width = image.naturalWidth || image.videoWidth || image.width;
-        const height = image.naturalHeight || image.videoHeight || image.height;
-
-        if (!width || !height) return image;
-
-        // Check whether Adjust is permitted to use the selection.
-        const selectionEnabled =
-            window.PhotoCookSelection?.shouldApplySelection('adjust') === true;
-
-        const selectionEngine = window.PhotoCookSelectionEngine;
-
-        const selectionInfo = selectionEnabled
-            ? selectionEngine?.getSelectionInfo?.(layer) || null
-            : null;
-
-        const selectionRevision = selectionInfo?.revision || 0;
-
-        // No adjustments: preserve the original image.
-        if (values.every(value => value === 0)) {
-            return image;
-        }
-
-        if (!init()) return image;
-
-        // Include selection revision in the cache key.
-        const key = [
-            values.join(','),
-            selectionEnabled ? 'selection' : 'normal',
-            selectionRevision
-        ].join('|');
-
-        const old = cache.get(layer);
-
-        // Reuse the previous result when nothing has changed.
-        if (
-            old &&
-            old.image === image &&
-            old.key === key &&
-            old.width === width &&
-            old.height === height
-        ) {
-            return old.canvas;
-        }
-
-        try {
+        function renderAdjustedImage(source, settings, width, height) {
             const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
             const scale = Math.min(1, maxSize / Math.max(width, height));
 
@@ -424,11 +365,16 @@ window.PhotoCookAdjustProcessor = (() => {
                 gl.RGBA,
                 gl.RGBA,
                 gl.UNSIGNED_BYTE,
-                image
+                source
             );
 
-            KEYS.forEach((name, i) => {
-                gl.uniform1f(uniforms[name], values[i]);
+            KEYS.forEach(name => {
+                const value = Number(settings[name] ?? 0);
+
+                gl.uniform1f(
+                    uniforms[name],
+                    Number.isFinite(value) ? value : 0
+                );
             });
 
             gl.uniform2f(
@@ -439,71 +385,154 @@ window.PhotoCookAdjustProcessor = (() => {
 
             gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-            // Copy WebGL output.
-            const gpuResult = document.createElement('canvas');
-            gpuResult.width = w;
-            gpuResult.height = h;
+            const result = document.createElement('canvas');
+            result.width = width;
+            result.height = height;
 
-            gpuResult.getContext('2d').drawImage(gpuCanvas, 0, 0);
+            const context = result.getContext('2d');
 
-            let finalResult = gpuResult;
+            if (!context) {
+                throw new Error('Unable to create adjustment output canvas.');
+            }
 
-            // Apply the selection mask only when a valid selection exists.
-            if (selectionInfo) {
-                const selectionProcessor =
-                    window.PhotoCookSelectionProcessor;
+            context.drawImage(gpuCanvas, 0, 0, width, height);
 
-                if (!selectionProcessor?.applyToCanvas) {
-                    console.error(
-                        'PhotoCook Adjust: Selection Processor unavailable.'
-                    );
+            return result;
+        }
 
-                    return image;
-                }
+    function getProcessedImage(layer) {
+        if (!layer?.img || layer.type === 'text') {
+            return layer?.img || null;
+        }
 
-                if (
-                    selectionInfo.width !== width ||
-                    selectionInfo.height !== height
-                ) {
-                    console.warn(
-                        'PhotoCook Adjust: Selection dimensions do not match.'
-                    );
+        const image = layer.img;
 
-                    return image;
-                }
+        const width = image.naturalWidth || image.videoWidth || image.width;
+        const height = image.naturalHeight || image.videoHeight || image.height;
 
-                // Create full-resolution canvases so the selection mask
-                // and image pixels use exactly the same dimensions.
-                const originalCanvas = document.createElement('canvas');
-                originalCanvas.width = width;
-                originalCanvas.height = height;
+        if (!width || !height) return image;
 
-                const originalContext = originalCanvas.getContext('2d', {
-                    willReadFrequently: true
+        // Global adjustments.
+        const globalSettings = layer.adjustments || {};
+
+        const globalValues = KEYS.map(name => {
+            const value = Number(globalSettings[name] ?? 0);
+            return Number.isFinite(value) ? value : 0;
+        });
+
+        const hasGlobalAdjustments = globalValues.some(value => value !== 0);
+
+        // Persistent regional adjustments.
+        const regions = Array.isArray(layer.regionAdjustments)
+            ? layer.regionAdjustments
+            : [];
+
+        const validRegions = regions.filter(region =>
+            region &&
+            region.mask instanceof Uint8Array &&
+            region.mask.length === width * height &&
+            region.adjustments &&
+            typeof region.adjustments === 'object'
+        );
+
+        const regionKey = validRegions.map(region => {
+            return [
+                KEYS.map(name => {
+                    const value = Number(region.adjustments[name] ?? 0);
+                    return Number.isFinite(value) ? value : 0;
+                }).join(','),
+                region.mask.length
+            ].join(':');
+        }).join(';');
+
+        const key = [
+            globalValues.join(','),
+            regionKey
+        ].join('|');
+
+        // Nothing to process.
+        const hasRegionalAdjustments = validRegions.some(region =>
+            KEYS.some(name => {
+                const value = Number(region.adjustments[name] ?? 0);
+                return Number.isFinite(value) && value !== 0;
+            })
+        );
+
+        if (!hasGlobalAdjustments && !hasRegionalAdjustments) {
+            return image;
+        }
+
+        if (!init()) return image;
+
+        // Reuse cached result when settings have not changed.
+        const old = cache.get(layer);
+
+        if (
+            old &&
+            old.image === image &&
+            old.key === key &&
+            old.width === width &&
+            old.height === height
+        ) {
+            return old.canvas;
+        }
+
+        try {
+            // Start with the original image.
+            const originalCanvas = document.createElement('canvas');
+            originalCanvas.width = width;
+            originalCanvas.height = height;
+
+            const originalContext = originalCanvas.getContext('2d');
+
+            if (!originalContext) {
+                throw new Error('Unable to create original image canvas.');
+            }
+
+            originalContext.drawImage(image, 0, 0, width, height);
+
+            // STEP 1: Apply global adjustments to the entire image.
+            let finalResult = hasGlobalAdjustments
+                ? renderAdjustedImage(image, globalSettings, width, height)
+                : originalCanvas;
+
+            // STEP 2: Apply each saved regional adjustment.
+            const selectionProcessor = window.PhotoCookSelectionProcessor;
+
+            for (const region of validRegions) {
+                const regionalSettings = {
+                    ...globalSettings,
+                    ...region.adjustments
+                };
+
+                const hasRegionalChanges = KEYS.some(name => {
+                    const value = Number(region.adjustments[name] ?? 0);
+                    return Number.isFinite(value) && value !== 0;
                 });
 
-                originalContext.drawImage(
-                    image, 0, 0, width, height
+                if (!hasRegionalChanges) continue;
+
+                // Render this region's settings against the original image.
+                const regionalResult = renderAdjustedImage(
+                    image,
+                    regionalSettings,
+                    width,
+                    height
                 );
 
-                const editedCanvas = document.createElement('canvas');
-                editedCanvas.width = width;
-                editedCanvas.height = height;
+                if (!selectionProcessor?.applyToCanvas) {
+                    throw new Error('Selection Processor unavailable.');
+                }
 
-                const editedContext = editedCanvas.getContext('2d');
-
-                editedContext.drawImage(
-                    gpuResult, 0, 0, width, height
-                );
-
-                // Blend original and adjusted pixels through the mask.
+                // Blend the regional result through its saved mask.
                 finalResult = selectionProcessor.applyToCanvas(
-                    originalCanvas,
-                    editedCanvas,
-                    selectionInfo.mask
+                    finalResult,
+                    regionalResult,
+                    region.mask
                 );
             }
 
+            // Cache the completed image.
             cache.set(layer, {
                 image,
                 key,

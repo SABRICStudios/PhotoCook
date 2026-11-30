@@ -18,7 +18,6 @@
         previewMask: null,
         brushMask: null,
         brushAttached: false,
-        subjectRequest: 0,
         polygonControls: null,
 
         init() {
@@ -31,6 +30,12 @@
                 () => {
                     this.active = true;
                     this.resetDrawing();
+
+                    window.PhotoCookSelectionEngine
+                        ?.notifyToolStateChange(
+                            this.getSelectedLayer(),
+                            true
+                        );
                 }
             );
 
@@ -79,15 +84,11 @@
 
         setMode(mode) {
             const modes = [
-                'rect', 'ellipse', 'lasso', 'polygon',
-                'brush', 'wand', 'subject', 'eyedropper'
+                'rect', 'ellipse', 'lasso', 
+                'polygon', 'brush', 'wand'
             ];
 
             if (!modes.includes(mode)) return false;
-
-            if (this.mode === 'subject' && mode !== 'subject') {
-                window.PhotoCookSelectionSubject?.cancel?.();
-            }
 
             this.cancelDrawing();
             this.mode = mode;
@@ -223,11 +224,13 @@
 
         deactivate() {
             this.active = false;
-            this.subjectRequest++;
-
-            window.PhotoCookSelectionSubject?.cancel?.();
-
             this.cancelDrawing();
+
+            window.PhotoCookSelectionEngine
+                ?.notifyToolStateChange(
+                    this.getSelectedLayer(),
+                    false
+                );
         },
 
         cancelDrawing() {
@@ -374,16 +377,6 @@ updatePolygonControls() {
 
             const point = this.getImagePoint(canvasPoint, layer);
             if (!point) return false;
-
-            if (this.mode === 'subject') {
-                this.selectSubject(layer, point, event);
-                return true;
-            }
-
-            if (this.mode === 'eyedropper') {
-                this.sampleColor(layer, point);
-                return true;
-            }
 
             if (this.mode === 'wand') {
                 this.selectMagicWand(layer, point);
@@ -953,136 +946,6 @@ updatePolygonControls() {
             } catch (error) {
                 console.error(
                     'PhotoCook Selection: Magic Wand failed.',
-                    error
-                );
-                return false;
-            }
-        },
-
-        async selectSubject(layer, point, event) {
-            const subject = window.PhotoCookSelectionSubject;
-            const engine = window.PhotoCookSelectionEngine;
-
-            if (!subject || !engine || !layer || !point) return false;
-            if (subject.isBusy()) return false;
-
-            const requestId = ++this.subjectRequest;
-
-            try {
-                // Prepare the image. The encoder runs only when the image changes.
-                const prepared = await subject.prepare(layer.img);
-
-                if (
-                    !prepared ||
-                    requestId !== this.subjectRequest ||
-                    !this.active ||
-                    this.mode !== 'subject'
-                ) {
-                    return false;
-                }
-
-                // Subtract operation sends a negative prompt.
-                const label = this.operation === 'subtract' ? 0 : 1;
-
-                const result = await subject.addPoint(
-                    point.x,
-                    point.y,
-                    label
-                );
-
-                if (
-                    !result ||
-                    requestId !== this.subjectRequest ||
-                    !this.active ||
-                    this.mode !== 'subject'
-                ) {
-                    return false;
-                }
-
-                if (
-                    !(result.mask instanceof Uint8Array) ||
-                    !result.width ||
-                    !result.height
-                ) {
-                    throw new Error('MobileSAM returned an invalid selection mask.');
-                }
-
-                // MobileSAM already incorporates all positive and negative prompts.
-                // Therefore, replace the previous subject mask with the refined one.
-                engine.applyMask(layer, result.mask, 'new');
-
-                this.requestRedraw();
-
-                console.info(
-                    `[PhotoCook MobileSAM] Selection refined with ${result.pointCount} point(s).`
-                );
-
-                return true;
-
-            } catch (error) {
-                console.error(
-                    '[PhotoCook Selection] Interactive subject selection failed:',
-                    error
-                );
-
-                return false;
-            }
-        },
-
-        sampleColor(layer, point) {
-            const dimensions = this.getLayerDimensions(layer);
-            if (!dimensions) return false;
-
-            const canvas = document.createElement('canvas');
-            canvas.width = 1;
-            canvas.height = 1;
-
-            const context = canvas.getContext('2d', {
-                willReadFrequently: true
-            });
-
-            if (!context) return false;
-
-            try {
-                const x = Math.min(
-                    dimensions.width - 1,
-                    Math.max(0, Math.floor(point.x))
-                );
-
-                const y = Math.min(
-                    dimensions.height - 1,
-                    Math.max(0, Math.floor(point.y))
-                );
-
-                context.drawImage(
-                    layer.img,
-                    x, y, 1, 1,
-                    0, 0, 1, 1
-                );
-
-                const pixel = context.getImageData(0, 0, 1, 1).data;
-
-                const color = {
-                    r: pixel[0],
-                    g: pixel[1],
-                    b: pixel[2],
-                    a: pixel[3],
-                    hex: '#' + Array.from(pixel)
-                        .slice(0, 3)
-                        .map(value => value.toString(16).padStart(2, '0'))
-                        .join('')
-                };
-
-                window.dispatchEvent(
-                    new CustomEvent('photocook:selection:colorpicked', {
-                        detail: { layer, color, point }
-                    })
-                );
-
-                return color;
-            } catch (error) {
-                console.error(
-                    'PhotoCook Selection: Eyedropper failed.',
                     error
                 );
                 return false;

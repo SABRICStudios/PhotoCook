@@ -316,17 +316,38 @@
 
         if (!width || !height) return sourceImage;
 
-        // Retrieve the active selection for this layer.
+        // Retrieve selection state for this layer.
         const selectionEngine = window.PhotoCookSelectionEngine;
         const selectionProcessor = window.PhotoCookSelectionProcessor;
 
-        const selectionInfo =
-            window.PhotoCookSelection?.shouldApplySelection?.('filter') &&
-            selectionEngine?.getSelectionInfo
-                ? selectionEngine.getSelectionInfo(layer)
-                : null;
+        // Check whether the Selection Tool is currently open.
+        const selectionOpen = Boolean(
+            window.PhotoCookSelectionInteraction?.active
+        );
 
-        // Selection revision is part of the cache signature.
+        // Retrieve the stored selection, even when the tool is closed.
+        const selectionInfo = selectionEngine?.getSelectionInfo
+            ? selectionEngine.getSelectionInfo(layer)
+            : null;
+
+        // Get the correct effect mask.
+        // Open  = selected area.
+        // Closed = area outside the stored selection.
+        let selectionMask = selectionInfo
+            ? selectionInfo.mask
+            : null;
+
+        // When Selection Tool is closed, invert the mask.
+        if (selectionMask && !selectionOpen) {
+            selectionMask = new Uint8Array(selectionMask.length);
+
+            const originalMask = selectionInfo.mask;
+
+            for (let i = 0; i < originalMask.length; i++) {
+                selectionMask[i] = 255 - originalMask[i];
+            }
+        }
+        // Selection revision and tool state must participate in caching.
         const selectionRevision = selectionInfo
             ? selectionInfo.revision
             : selectionEngine?.getRevision?.(layer) ?? 0;
@@ -335,7 +356,11 @@
             filters,
             revision: layer.filterRevision || 0,
             imageRevision: layer.imageRevision || 0,
+
+            selectionExists: Boolean(selectionInfo),
+            selectionOpen,
             selectionRevision,
+
             width,
             height
         });
@@ -383,12 +408,15 @@
 
             let finalCanvas = filteredCanvas;
 
-            // Blend the filtered pixels with the original image
-            // wherever a selection is active.
+            // Apply filtered pixels using the Selection Tool effect mask.
             if (selectionInfo) {
-                if (!selectionProcessor?.applyToCanvas) {
+
+                if (
+                    !selectionProcessor?.applyToCanvas ||
+                    !selectionMask
+                ) {
                     console.warn(
-                        '[PhotoCook Filter] Selection processor is unavailable.'
+                        '[PhotoCook Filter] Selection processor or mask unavailable.'
                     );
 
                     return sourceImage;
@@ -397,7 +425,7 @@
                 if (
                     selectionInfo.width !== width ||
                     selectionInfo.height !== height ||
-                    selectionInfo.mask.length !== width * height
+                    selectionMask.length !== width * height
                 ) {
                     console.warn(
                         '[PhotoCook Filter] Selection dimensions do not match the image.'
@@ -407,6 +435,7 @@
                 }
 
                 const originalCanvas = document.createElement('canvas');
+
                 originalCanvas.width = width;
                 originalCanvas.height = height;
 
@@ -424,10 +453,11 @@
                     height
                 );
 
+                // Blend filtered pixels with original pixels using the selection mask.
                 finalCanvas = selectionProcessor.applyToCanvas(
                     originalCanvas,
                     filteredCanvas,
-                    selectionInfo.mask
+                    selectionMask
                 );
             }
 
