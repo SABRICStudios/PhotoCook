@@ -13,7 +13,58 @@ window.PhotoCookAdjustProcessor = (() => {
 
 
 
-    const cache = new WeakMap();
+    const previewLayers = new WeakSet();
+
+    function setPreviewMode(layer, enabled) {
+        if (!layer) return;
+
+        const wasPreviewing = previewLayers.has(layer);
+
+        if (enabled) {
+            previewLayers.add(layer);
+        } else {
+            previewLayers.delete(layer);
+        }
+
+        if (wasPreviewing !== enabled) {
+            cache.delete(layer);
+        }
+    }
+
+    function resizeSelectionMask(mask, sourceWidth, sourceHeight, targetWidth, targetHeight) {
+        if (
+            sourceWidth === targetWidth &&
+            sourceHeight === targetHeight
+        ) {
+            return mask;
+        }
+
+        const resized = new Uint8Array(targetWidth * targetHeight);
+
+        const scaleX = sourceWidth / targetWidth;
+        const scaleY = sourceHeight / targetHeight;
+
+        for (let y = 0; y < targetHeight; y++) {
+            const sourceY = Math.min(
+                sourceHeight - 1,
+                Math.floor((y + 0.5) * scaleY)
+            );
+
+            const sourceRow = sourceY * sourceWidth;
+            const targetRow = y * targetWidth;
+
+            for (let x = 0; x < targetWidth; x++) {
+                const sourceX = Math.min(
+                    sourceWidth - 1,
+                    Math.floor((x + 0.5) * scaleX)
+                );
+
+                resized[targetRow + x] = mask[sourceRow + sourceX];
+            }
+        }
+
+        return resized;
+    }
 
     const maskIds = new WeakMap();
     let nextMaskId = 1;
@@ -361,74 +412,92 @@ window.PhotoCookAdjustProcessor = (() => {
         }
     }
 
-        function renderAdjustedImage(source, settings, width, height) {
-            if (!gl || !program || !texture || gl.isContextLost()) {
-                throw new Error('WebGL context is unavailable.');
-            }
-
-            const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-
-            if (!maxSize) {
-                throw new Error('Unable to determine GPU texture limit.');
-            }
-            const scale = Math.min(1, maxSize / Math.max(width, height));
-
-            const w = Math.max(1, Math.floor(width * scale));
-            const h = Math.max(1, Math.floor(height * scale));
-
-            gpuCanvas.width = w;
-            gpuCanvas.height = h;
-
-            gl.viewport(0, 0, w, h);
-            gl.disable(gl.BLEND);
-            gl.useProgram(program);
-
-            gl.activeTexture(gl.TEXTURE0);
-            gl.bindTexture(gl.TEXTURE_2D, texture);
-
-            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-
-            gl.texImage2D(
-                gl.TEXTURE_2D,
-                0,
-                gl.RGBA,
-                gl.RGBA,
-                gl.UNSIGNED_BYTE,
-                source
-            );
-
-            KEYS.forEach(name => {
-                const value = Number(settings[name] ?? 0);
-
-                gl.uniform1f(
-                    uniforms[name],
-                    Number.isFinite(value) ? value : 0
-                );
-            });
-
-            gl.uniform2f(
-                gl.getUniformLocation(program, 'uTexelSize'),
-                1 / w,
-                1 / h
-            );
-
-            gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-            const result = document.createElement('canvas');
-            result.width = width;
-            result.height = height;
-
-            const context = result.getContext('2d');
-
-            if (!context) {
-                throw new Error('Unable to create adjustment output canvas.');
-            }
-
-            context.drawImage(gpuCanvas, 0, 0, width, height);
-
-            return result;
+    function renderAdjustedImage(
+        source,
+        settings,
+        sourceWidth,
+        sourceHeight,
+        outputWidth = sourceWidth,
+        outputHeight = sourceHeight
+    ) {
+        if (!gl || !program || !texture || gl.isContextLost()) {
+            throw new Error('WebGL context is unavailable.');
         }
+
+        const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+
+        if (!maxSize) {
+            throw new Error('Unable to determine GPU texture limit.');
+        }
+
+        const scale = Math.min(
+            1,
+            maxSize / Math.max(outputWidth, outputHeight)
+        );
+
+        const w = Math.max(1, Math.floor(outputWidth * scale));
+        const h = Math.max(1, Math.floor(outputHeight * scale));
+
+        gpuCanvas.width = w;
+        gpuCanvas.height = h;
+
+        gl.viewport(0, 0, w, h);
+        gl.disable(gl.BLEND);
+        gl.useProgram(program);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+
+        gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RGBA,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            source
+        );
+
+        KEYS.forEach(name => {
+            const value = Number(settings[name] ?? 0);
+
+            gl.uniform1f(
+                uniforms[name],
+                Number.isFinite(value) ? value : 0
+            );
+        });
+
+        // Keep detail sampling relative to the original image resolution.
+        gl.uniform2f(
+            gl.getUniformLocation(program, 'uTexelSize'),
+            1 / sourceWidth,
+            1 / sourceHeight
+        );
+
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        const result = document.createElement('canvas');
+        result.width = outputWidth;
+        result.height = outputHeight;
+
+        const context = result.getContext('2d');
+
+        if (!context) {
+            throw new Error('Unable to create adjustment output canvas.');
+        }
+
+        context.drawImage(
+            gpuCanvas,
+            0,
+            0,
+            outputWidth,
+            outputHeight
+        );
+
+        return result;
+    }
 
     function getProcessedImage(layer) {
         if (!layer?.img || layer.type === 'text') {
@@ -441,6 +510,16 @@ window.PhotoCookAdjustProcessor = (() => {
         const height = image.naturalHeight || image.videoHeight || image.height;
 
         if (!width || !height) return image;
+
+        const isPreview = previewLayers.has(layer);
+
+        const renderWidth = isPreview
+            ? Math.max(1, Math.round(width * 0.5))
+            : width;
+
+        const renderHeight = isPreview
+            ? Math.max(1, Math.round(height * 0.5))
+            : height;
 
         // Global adjustments.
         const globalSettings = layer.adjustments || {};
@@ -478,7 +557,9 @@ window.PhotoCookAdjustProcessor = (() => {
         const key = [
             globalValues.join(','),
             regionKey,
-            layer.imageRevision || 0
+            layer.imageRevision || 0,
+            renderWidth,
+            renderHeight
         ].join('|');
 
         // Nothing to process.
@@ -503,12 +584,15 @@ window.PhotoCookAdjustProcessor = (() => {
             old.image === image &&
             old.key === key &&
             old.width === width &&
-            old.height === height
+            old.height === height &&
+            old.renderWidth === renderWidth &&
+            old.renderHeight === renderHeight
         ) {
             return old.canvas;
         }
 
         try {
+
             // STEP 1: Apply global adjustments.
             let finalResult;
 
@@ -517,13 +601,15 @@ window.PhotoCookAdjustProcessor = (() => {
                     image,
                     globalSettings,
                     width,
-                    height
+                    height,
+                    renderWidth,
+                    renderHeight
                 );
             } else {
-                // Create an original canvas only when regional blending needs it.
                 finalResult = document.createElement('canvas');
-                finalResult.width = width;
-                finalResult.height = height;
+
+                finalResult.width = renderWidth;
+                finalResult.height = renderHeight;
 
                 const originalContext = finalResult.getContext('2d');
 
@@ -531,7 +617,13 @@ window.PhotoCookAdjustProcessor = (() => {
                     throw new Error('Unable to create original image canvas.');
                 }
 
-                originalContext.drawImage(image, 0, 0, width, height);
+                originalContext.drawImage(
+                    image,
+                    0,
+                    0,
+                    renderWidth,
+                    renderHeight
+                );
             }
 
             // STEP 2: Apply each saved regional adjustment.
@@ -555,18 +647,27 @@ window.PhotoCookAdjustProcessor = (() => {
                     image,
                     regionalSettings,
                     width,
-                    height
+                    height,
+                    renderWidth,
+                    renderHeight
                 );
-
                 if (!selectionProcessor?.applyToCanvas) {
                     throw new Error('Selection Processor unavailable.');
                 }
 
                 // Blend the regional result through its saved mask.
+                const previewMask = resizeSelectionMask(
+                    region.mask,
+                    width,
+                    height,
+                    renderWidth,
+                    renderHeight
+                );
+
                 finalResult = selectionProcessor.applyToCanvas(
                     finalResult,
                     regionalResult,
-                    region.mask
+                    previewMask
                 );
             }
 
@@ -576,9 +677,10 @@ window.PhotoCookAdjustProcessor = (() => {
                 key,
                 width,
                 height,
+                renderWidth,
+                renderHeight,
                 canvas: finalResult
             });
-
             return finalResult;
 
         } catch (error) {
@@ -599,6 +701,7 @@ window.PhotoCookAdjustProcessor = (() => {
     return {
         getProcessedImage,
         invalidate,
+        setPreviewMode,
         isSupported: () => init()
     };
 })();
