@@ -510,35 +510,35 @@ function getRegionRecord(layer, mask, create = false) {
         document.getElementById('adjust')?.classList.add('active');
     }
 
-    function close() {
-        if (!panel) return;
+        function close() {
+            if (!panel) return;
 
-        // Never leave the image in low-resolution preview mode.
-        if (targetLayer) {
-            window.PhotoCookAdjustProcessor?.setPreviewMode(
-                targetLayer,
-                false
-            );
+            // Never leave the image in low-resolution preview mode.
+            if (targetLayer) {
+                window.PhotoCookAdjustProcessor?.setPreviewMode(
+                    targetLayer,
+                    false
+                );
 
-            window.PhotoCookAdjustProcessor?.invalidate(targetLayer);
+                window.PhotoCookAdjustProcessor?.invalidate(targetLayer);
+            }
+
+            panel.remove();
+            panel = null;
+            targetLayer = null;
+
+            cachedRegionLayer = null;
+            cachedRegionRevision = null;
+            cachedRegionRecord = null;
+
+            if (window.PhotoCookToolState?.activeTool === 'adjust') {
+                window.PhotoCookToolState.close();
+            }
+
+            document.getElementById('adjust')?.classList.remove('active');
+
+            window.PhotoCookInteraction?.redrawCanvas();
         }
-
-        panel.remove();
-        panel = null;
-        targetLayer = null;
-
-        cachedRegionLayer = null;
-        cachedRegionRevision = null;
-        cachedRegionRecord = null;
-
-        if (window.PhotoCookToolState?.activeTool === 'adjust') {
-            window.PhotoCookToolState.close();
-        }
-
-        document.getElementById('adjust')?.classList.remove('active');
-
-        window.PhotoCookInteraction?.redrawCanvas();
-    }
 
     function isOpen() {
         return Boolean(panel);
