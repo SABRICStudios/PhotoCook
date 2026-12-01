@@ -15,6 +15,22 @@ window.PhotoCookAdjustProcessor = (() => {
 
     const cache = new WeakMap();
 
+    const maskIds = new WeakMap();
+    let nextMaskId = 1;
+
+    function getMaskId(mask) {
+        if (!mask || typeof mask !== 'object') return 0;
+
+        let id = maskIds.get(mask);
+
+        if (!id) {
+            id = nextMaskId++;
+            maskIds.set(mask, id);
+        }
+
+        return id;
+    }
+
     let gl = null;
     let gpuCanvas = null;
     let program = null;
@@ -317,8 +333,14 @@ window.PhotoCookAdjustProcessor = (() => {
             gl.useProgram(program);
             gl.uniform1i(gl.getUniformLocation(program, 'uImage'), 0);
 
+            const activeContext = gl;
+
             gpuCanvas.addEventListener('webglcontextlost', event => {
                 event.preventDefault();
+
+                // Only invalidate the context that was actually lost.
+                if (gl !== activeContext) return;
+
                 gl = null;
                 program = null;
                 texture = null;
@@ -340,7 +362,15 @@ window.PhotoCookAdjustProcessor = (() => {
     }
 
         function renderAdjustedImage(source, settings, width, height) {
+            if (!gl || !program || !texture || gl.isContextLost()) {
+                throw new Error('WebGL context is unavailable.');
+            }
+
             const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+
+            if (!maxSize) {
+                throw new Error('Unable to determine GPU texture limit.');
+            }
             const scale = Math.min(1, maxSize / Math.max(width, height));
 
             const w = Math.max(1, Math.floor(width * scale));
@@ -437,17 +467,18 @@ window.PhotoCookAdjustProcessor = (() => {
 
         const regionKey = validRegions.map(region => {
             return [
+                getMaskId(region.mask),
                 KEYS.map(name => {
                     const value = Number(region.adjustments[name] ?? 0);
                     return Number.isFinite(value) ? value : 0;
-                }).join(','),
-                region.mask.length
+                }).join(',')
             ].join(':');
         }).join(';');
 
         const key = [
             globalValues.join(','),
-            regionKey
+            regionKey,
+            layer.imageRevision || 0
         ].join('|');
 
         // Nothing to process.
@@ -478,23 +509,30 @@ window.PhotoCookAdjustProcessor = (() => {
         }
 
         try {
-            // Start with the original image.
-            const originalCanvas = document.createElement('canvas');
-            originalCanvas.width = width;
-            originalCanvas.height = height;
+            // STEP 1: Apply global adjustments.
+            let finalResult;
 
-            const originalContext = originalCanvas.getContext('2d');
+            if (hasGlobalAdjustments) {
+                finalResult = renderAdjustedImage(
+                    image,
+                    globalSettings,
+                    width,
+                    height
+                );
+            } else {
+                // Create an original canvas only when regional blending needs it.
+                finalResult = document.createElement('canvas');
+                finalResult.width = width;
+                finalResult.height = height;
 
-            if (!originalContext) {
-                throw new Error('Unable to create original image canvas.');
+                const originalContext = finalResult.getContext('2d');
+
+                if (!originalContext) {
+                    throw new Error('Unable to create original image canvas.');
+                }
+
+                originalContext.drawImage(image, 0, 0, width, height);
             }
-
-            originalContext.drawImage(image, 0, 0, width, height);
-
-            // STEP 1: Apply global adjustments to the entire image.
-            let finalResult = hasGlobalAdjustments
-                ? renderAdjustedImage(image, globalSettings, width, height)
-                : originalCanvas;
 
             // STEP 2: Apply each saved regional adjustment.
             const selectionProcessor = window.PhotoCookSelectionProcessor;
