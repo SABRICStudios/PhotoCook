@@ -13,6 +13,8 @@ window.PhotoCookAdjustProcessor = (() => {
 
 
 
+    const cache = new WeakMap();
+
     const previewLayers = new WeakSet();
 
     function setPreviewMode(layer, enabled) {
