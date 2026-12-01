@@ -43,6 +43,10 @@ window.PhotoCookAdjust = (() => {
     let initialized = false;
     let onChangeCallback = null;
     let targetLayer = null;
+    let cachedRegionLayer = null;
+    let cachedRegionRevision = null;
+    let cachedRegionRecord = null;
+    let redrawScheduled = false;
 
     function init(buttonId = 'adjust', onChange = null) {
         if (initialized) return;
@@ -62,12 +66,20 @@ window.PhotoCookAdjust = (() => {
 
 
         window.addEventListener('photocook:selection:changed', event => {
-            if (!panel || !targetLayer) return;
-
+            if (!targetLayer) return;
             if (event.detail?.layer !== targetLayer) return;
 
+            cachedRegionLayer = null;
+            cachedRegionRevision = null;
+            cachedRegionRecord = null;
+
             window.PhotoCookAdjustProcessor?.invalidate(targetLayer);
-            window.PhotoCookInteraction?.redrawCanvas();
+
+            if (panel) {
+                notifyChange();
+            } else {
+                window.PhotoCookInteraction?.redrawCanvas();
+            }
         });
 
 
@@ -205,11 +217,51 @@ window.PhotoCookAdjust = (() => {
         return String(Math.round(value));
     }
 
-function getActiveRegionMask() {
-    if (!targetLayer) return null;
+    function getActiveRegionMask() {
+        if (!targetLayer) return null;
 
-    return window.PhotoCookSelectionEngine?.getAdjustmentMask(targetLayer) || null;
-}
+        return window.PhotoCookSelectionEngine?.getAdjustmentMask(targetLayer) || null;
+    }
+
+    function getActiveRegionRecord(create = false) {
+        if (
+            !targetLayer ||
+            !window.PhotoCookSelectionInteraction?.active
+        ) {
+            return null;
+        }
+
+        const engine = window.PhotoCookSelectionEngine;
+        if (!engine?.getAdjustmentMask) return null;
+
+        const revision = engine.getRevision?.(targetLayer);
+
+        // Reuse the existing record if the selection has not changed.
+        if (
+            revision !== undefined &&
+            cachedRegionLayer === targetLayer &&
+            cachedRegionRevision === revision &&
+            (cachedRegionRecord || !create)
+        ) {
+            return cachedRegionRecord;
+        }
+
+        const mask = engine.getAdjustmentMask(targetLayer);
+        if (!mask) {
+            cachedRegionLayer = targetLayer;
+            cachedRegionRevision = revision;
+            cachedRegionRecord = null;
+            return null;
+        }
+
+        const record = getRegionRecord(targetLayer, mask, create);
+
+        cachedRegionLayer = targetLayer;
+        cachedRegionRevision = revision;
+        cachedRegionRecord = record;
+
+        return record;
+    }
 
 function getRegionRecord(layer, mask, create = false) {
     if (!layer || !mask) return null;
@@ -248,13 +300,9 @@ function getRegionRecord(layer, mask, create = false) {
             return;
         }
 
-        const mask = getActiveRegionMask();
+        const record = getActiveRegionRecord(true);
 
-        // Selection Tool open with an active selection:
-        // save changes specifically to that region.
-        if (mask) {
-            const record = getRegionRecord(targetLayer, mask, true);
-
+        if (record) {
             record.adjustments = {
                 ...(record.adjustments || {}),
                 ...changes
@@ -263,7 +311,6 @@ function getRegionRecord(layer, mask, create = false) {
             return;
         }
 
-        // Otherwise save changes globally.
         targetLayer.adjustments = {
             ...(targetLayer.adjustments || {}),
             ...changes
@@ -284,12 +331,9 @@ function getRegionRecord(layer, mask, create = false) {
     function resetAll() {
         if (!targetLayer) return;
 
-        const mask = getActiveRegionMask();
+            const record = getActiveRegionRecord();
 
-        if (mask) {
-            // Remove only this region's adjustments.
-            // Other regions and global adjustments remain untouched.
-            const record = getRegionRecord(targetLayer, mask);
+            if (record) {
 
             if (record) {
                 const index = targetLayer.regionAdjustments.indexOf(record);
@@ -340,7 +384,17 @@ function getRegionRecord(layer, mask, create = false) {
             window.PhotoCookAdjustProcessor?.invalidate(targetLayer);
         }
 
-        window.PhotoCookInteraction?.redrawCanvas();
+        // Avoid performing multiple complete canvas redraws
+        // during rapid slider input events.
+        if (!redrawScheduled) {
+            redrawScheduled = true;
+
+            requestAnimationFrame(() => {
+                redrawScheduled = false;
+
+                window.PhotoCookInteraction?.redrawCanvas();
+            });
+        }
 
         if (onChangeCallback) {
             onChangeCallback(getValues());
@@ -414,11 +468,12 @@ function getRegionRecord(layer, mask, create = false) {
             ...(manager.getSelectedLayerAdjustments() || {})
         };
 
-        const activeMask = getActiveRegionMask();
-        const regionRecord = activeMask
-            ? getRegionRecord(layer, activeMask)
-            : null;
+        cachedRegionLayer = null;
+        cachedRegionRevision = null;
+        cachedRegionRecord = null;
 
+        const regionRecord = getActiveRegionRecord();
+        
         values = {
             ...DEFAULTS,
             ...globalAdjustments,
