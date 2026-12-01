@@ -122,6 +122,13 @@ window.PhotoCookAdjust = (() => {
         const slider = panel.querySelector('#adjust-active-slider');
 
         slider.addEventListener('input', () => {
+            if (targetLayer) {
+                window.PhotoCookAdjustProcessor?.setPreviewMode(
+                    targetLayer,
+                    true
+                );
+            }
+
             values[activeAdjustment] = Number(slider.value);
 
             saveAdjustments({
@@ -129,6 +136,18 @@ window.PhotoCookAdjust = (() => {
             });
 
             updateSlider();
+            notifyChange();
+        });
+
+        slider.addEventListener('change', () => {
+            if (!targetLayer) return;
+
+            // Slider released: restore full-resolution rendering.
+            window.PhotoCookAdjustProcessor?.setPreviewMode(
+                targetLayer,
+                false
+            );
+
             notifyChange();
         });
         setupHorizontalDrag(panel.querySelector('.adjust-tabs'));
@@ -473,7 +492,7 @@ function getRegionRecord(layer, mask, create = false) {
         cachedRegionRecord = null;
 
         const regionRecord = getActiveRegionRecord();
-        
+
         values = {
             ...DEFAULTS,
             ...globalAdjustments,
@@ -494,15 +513,31 @@ function getRegionRecord(layer, mask, create = false) {
     function close() {
         if (!panel) return;
 
+        // Never leave the image in low-resolution preview mode.
+        if (targetLayer) {
+            window.PhotoCookAdjustProcessor?.setPreviewMode(
+                targetLayer,
+                false
+            );
+
+            window.PhotoCookAdjustProcessor?.invalidate(targetLayer);
+        }
+
         panel.remove();
         panel = null;
         targetLayer = null;
+
+        cachedRegionLayer = null;
+        cachedRegionRevision = null;
+        cachedRegionRecord = null;
 
         if (window.PhotoCookToolState?.activeTool === 'adjust') {
             window.PhotoCookToolState.close();
         }
 
         document.getElementById('adjust')?.classList.remove('active');
+
+        window.PhotoCookInteraction?.redrawCanvas();
     }
 
     function isOpen() {
