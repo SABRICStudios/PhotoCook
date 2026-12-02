@@ -67,6 +67,16 @@
         }
     }
 
+    function finishIntensityPreview() {
+        const layer = activeLayer || getLayer();
+
+        if (!layer || !layer.filterPreview) return;
+
+        layer.filterPreview = false;
+
+        Processor().invalidate(layer);
+        redraw();
+    }
 
     let selectionRefreshBound = false;
 
@@ -223,6 +233,8 @@
 
     function applySingleFilter(name) {
         if (!refreshLayer()) return;
+
+        activeLayer.filterPreview = false;
 
         if (name === "none") {
             const selection = getActiveRegionSelection(activeLayer);
@@ -658,6 +670,8 @@
     }
 
     function closePanel() {
+        finishIntensityPreview();
+
         panel?.classList.remove("open");
 
         document.querySelectorAll(".sub-toolbar.open").forEach(item => {
@@ -771,11 +785,13 @@
             }
         }
     }
+
     function handleInput(event) {
         if (event.target.id === "pcCustomPresetName") {
             customPresetName = event.target.value;
             return;
         }
+
         if (event.target.id === "pcCustomIntensity") {
             customIntensity = Number(event.target.value);
 
@@ -785,34 +801,41 @@
             return;
         }
 
-        if (event.target.id === "pcFilterIntensity") {
-            intensity = Number(event.target.value);
+        if (event.target.id !== "pcFilterIntensity") return;
 
-            const value = $("#pcFilterIntensityValue");
-            if (value) value.textContent = `${intensity}%`;
+        intensity = Number(event.target.value);
 
-            if (!refreshLayer()) return;
+        const value = $("#pcFilterIntensityValue");
+        if (value) value.textContent = `${intensity}%`;
 
-            if (Processor().getFilterList(activeLayer).length) {
-                const selection = getActiveRegionSelection(activeLayer);
+        if (!refreshLayer()) return;
 
-                if (selection) {
-                    const regions = activeLayer.regionFilters || [];
+        const selection = getActiveRegionSelection(activeLayer);
 
-                    const lastRegion = regions[regions.length - 1];
+        if (selection) {
+            const region = findMatchingRegionFilter(
+                activeLayer,
+                selection
+            );
 
-                    if (lastRegion) {
-                        lastRegion.intensity = intensity;
-                    }
-                } else {
-                    activeLayer.filterIntensity = intensity;
-                }
+            if (!region) return;
 
-                Processor().invalidate(activeLayer);
-                redraw();
+            region.intensity = intensity;
+        } else {
+            if (!Processor().getFilterList(activeLayer).length) {
+                return;
             }
+
+            activeLayer.filterIntensity = intensity;
         }
+
+        // Use a reduced-resolution preview while the slider is moving.
+        activeLayer.filterPreview = true;
+
+        Processor().invalidate(activeLayer);
+        redraw();
     }
+
     function createPanel() {
         panel = document.getElementById("photocookFilterPanel");
 
@@ -833,6 +856,23 @@
 
         panel.dataset.filterEventsBound = "true";
         panel.addEventListener("click", handleClick);
+        panel.addEventListener("pointerup", event => {
+            if (event.target.id === "pcFilterIntensity") {
+                finishIntensityPreview();
+            }
+        });
+
+        panel.addEventListener("pointercancel", event => {
+            if (event.target.id === "pcFilterIntensity") {
+                finishIntensityPreview();
+            }
+        });
+
+        panel.addEventListener("change", event => {
+            if (event.target.id === "pcFilterIntensity") {
+                finishIntensityPreview();
+            }
+        });
         panel.addEventListener("input", handleInput);
         panel.addEventListener("pointerdown", event => event.stopPropagation());
         panel.addEventListener("mousedown", event => event.stopPropagation());

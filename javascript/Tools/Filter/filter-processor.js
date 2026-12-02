@@ -298,13 +298,8 @@
         return output;
     }
 
-
     function getProcessedImage(layer, sourceImage) {
         if (!layer || !sourceImage) return sourceImage;
-
-        const filters = getFilterList(layer);
-
-        if (!filters.length) return sourceImage;
 
         const width = sourceImage.naturalWidth ||
             sourceImage.videoWidth ||
@@ -316,51 +311,34 @@
 
         if (!width || !height) return sourceImage;
 
-        // Retrieve selection state for this layer.
-        const selectionEngine = window.PhotoCookSelectionEngine;
-        const selectionProcessor = window.PhotoCookSelectionProcessor;
+        // Global filters.
+        const globalFilters = getFilterList(layer);
 
-        // Check whether the Selection Tool is currently open.
-        const selectionOpen = Boolean(
-            window.PhotoCookSelectionInteraction?.active
-        );
+        // Saved regional filters.
+        const regionFilters = Array.isArray(layer.regionFilters)
+            ? layer.regionFilters
+            : [];
 
-        // Retrieve the stored selection, even when the tool is closed.
-        const selectionInfo = selectionEngine?.getSelectionInfo
-            ? selectionEngine.getSelectionInfo(layer)
-            : null;
-
-        // Get the correct effect mask.
-        // Open  = selected area.
-        // Closed = area outside the stored selection.
-        let selectionMask = selectionInfo
-            ? selectionInfo.mask
-            : null;
-
-        // When Selection Tool is closed, invert the mask.
-        if (selectionMask && !selectionOpen) {
-            selectionMask = new Uint8Array(selectionMask.length);
-
-            const originalMask = selectionInfo.mask;
-
-            for (let i = 0; i < originalMask.length; i++) {
-                selectionMask[i] = 255 - originalMask[i];
-            }
+        // Nothing to process.
+        if (!globalFilters.length && !regionFilters.length) {
+            return sourceImage;
         }
-        // Selection revision and tool state must participate in caching.
-        const selectionRevision = selectionInfo
-            ? selectionInfo.revision
-            : selectionEngine?.getRevision?.(layer) ?? 0;
+
+        // Cache signature includes global and regional filter state.
+        const regionSignature = regionFilters.map(region => ({
+            id: region.id,
+            filters: region.filters,
+            intensity: region.intensity,
+            width: region.width,
+            height: region.height,
+            maskLength: region.mask?.length || 0
+        }));
 
         const signature = JSON.stringify({
-            filters,
+            globalFilters,
+            regionSignature,
             revision: layer.filterRevision || 0,
             imageRevision: layer.imageRevision || 0,
-
-            selectionExists: Boolean(selectionInfo),
-            selectionOpen,
-            selectionRevision,
-
             width,
             height
         });
@@ -376,18 +354,18 @@
         }
 
         try {
-            // Create the filtered image using the existing filter pipeline.
-            const filteredCanvas = document.createElement('canvas');
-            filteredCanvas.width = width;
-            filteredCanvas.height = height;
+            // Read the original image once.
+            const originalCanvas = document.createElement('canvas');
+            originalCanvas.width = width;
+            originalCanvas.height = height;
 
-            const filteredContext = filteredCanvas.getContext('2d', {
+            const originalContext = originalCanvas.getContext('2d', {
                 willReadFrequently: true
             });
 
-            if (!filteredContext) return sourceImage;
+            if (!originalContext) return sourceImage;
 
-            filteredContext.drawImage(
+            originalContext.drawImage(
                 sourceImage,
                 0,
                 0,
@@ -395,71 +373,91 @@
                 height
             );
 
-            const imageData = filteredContext.getImageData(
+            const originalImageData = originalContext.getImageData(
                 0,
                 0,
                 width,
                 height
             );
 
-            const processed = processImageData(imageData, filters);
-
-            filteredContext.putImageData(processed, 0, 0);
-
-            let finalCanvas = filteredCanvas;
-
-            // Apply filtered pixels using the Selection Tool effect mask.
-            if (selectionInfo) {
-
-                if (
-                    !selectionProcessor?.applyToCanvas ||
-                    !selectionMask
-                ) {
-                    console.warn(
-                        '[PhotoCook Filter] Selection processor or mask unavailable.'
-                    );
-
-                    return sourceImage;
-                }
-
-                if (
-                    selectionInfo.width !== width ||
-                    selectionInfo.height !== height ||
-                    selectionMask.length !== width * height
-                ) {
-                    console.warn(
-                        '[PhotoCook Filter] Selection dimensions do not match the image.'
-                    );
-
-                    return sourceImage;
-                }
-
-                const originalCanvas = document.createElement('canvas');
-
-                originalCanvas.width = width;
-                originalCanvas.height = height;
-
-                const originalContext = originalCanvas.getContext('2d', {
-                    willReadFrequently: true
-                });
-
-                if (!originalContext) return sourceImage;
-
-                originalContext.drawImage(
-                    sourceImage,
-                    0,
-                    0,
+            // 1. Apply global filters to the complete original image.
+            let finalImageData = globalFilters.length
+                ? processImageData(originalImageData, globalFilters)
+                : new ImageData(
+                    new Uint8ClampedArray(originalImageData.data),
                     width,
                     height
                 );
 
-                // Blend filtered pixels with original pixels using the selection mask.
-                finalCanvas = selectionProcessor.applyToCanvas(
-                    originalCanvas,
-                    filteredCanvas,
-                    selectionMask
+            // 2. Apply saved regional filters.
+            // Each region is processed from the ORIGINAL image, not from
+            // the globally filtered result. This preserves regional overrides.
+            for (const region of regionFilters) {
+                if (
+                    !region ||
+                    !region.mask ||
+                    region.width !== width ||
+                    region.height !== height ||
+                    region.mask.length !== width * height ||
+                    !Array.isArray(region.filters)
+                ) {
+                    continue;
+                }
+
+                const regionalFilters = getFilterList({
+                    filters: region.filters,
+                    filterIntensity: region.intensity ?? 100
+                });
+
+                if (!regionalFilters.length) continue;
+
+                // Process this region's filter configuration.
+                const regionalImageData = processImageData(
+                    originalImageData,
+                    regionalFilters
                 );
+
+                const output = finalImageData.data;
+                const regional = regionalImageData.data;
+                const mask = region.mask;
+
+                // 3. Blend the regional result over the current result.
+                // Mask values support feathered/partially selected edges.
+                for (let i = 0, pixel = 0;
+                    i < output.length;
+                    i += 4, pixel++
+                ) {
+                    const amount = mask[pixel] / 255;
+
+                    if (amount <= 0) continue;
+
+                    output[i] = clamp(
+                        output[i] +
+                        (regional[i] - output[i]) * amount
+                    );
+
+                    output[i + 1] = clamp(
+                        output[i + 1] +
+                        (regional[i + 1] - output[i + 1]) * amount
+                    );
+
+                    output[i + 2] = clamp(
+                        output[i + 2] +
+                        (regional[i + 2] - output[i + 2]) * amount
+                    );
+                }
             }
+
+            // Render the final composited image.
+            const finalCanvas = document.createElement('canvas');
+            finalCanvas.width = width;
+            finalCanvas.height = height;
+
+            const finalContext = finalCanvas.getContext('2d');
+
+            if (!finalContext) return sourceImage;
+
+            finalContext.putImageData(finalImageData, 0, 0);
 
             CACHE.set(layer, {
                 source: sourceImage,
