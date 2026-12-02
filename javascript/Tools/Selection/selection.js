@@ -234,9 +234,6 @@
                                 value="100"
                                 aria-label="Brush opacity">
                         </div>
-
-                    </div>
-
                     </div>
                 </div>
             `;
