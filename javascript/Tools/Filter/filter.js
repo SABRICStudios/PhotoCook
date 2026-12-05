@@ -135,6 +135,7 @@
             return null;
         }
 
+
         return {
             mask: new Uint8Array(info.mask),
             width: info.width,
@@ -176,6 +177,115 @@
         return null;
     }
 
+    // Clone filter data without sharing mutable arrays or objects.
+    function cloneFilterData(value) {
+        if (Array.isArray(value)) {
+            return value.map(cloneFilterData);
+        }
+
+        if (value && typeof value === "object") {
+            return Object.fromEntries(
+                Object.entries(value).map(([key, item]) => [
+                    key,
+                    cloneFilterData(item)
+                ])
+            );
+        }
+
+        return value;
+    }
+
+    // Register Filters with the shared Selection Engine.
+    function registerSelectionStateTool() {
+        const engine = window.PhotoCookSelectionEngine;
+
+        if (!engine?.registerStateTool) {
+            console.warn(
+                "[PhotoCook Filter] Selection state manager is unavailable."
+            );
+            return;
+        }
+
+        engine.registerStateTool("filter", {
+            swap(layer, selectionInfo) {
+                if (
+                    !layer ||
+                    !selectionInfo?.mask ||
+                    !selectionInfo.width ||
+                    !selectionInfo.height ||
+                    !layer.img
+                ) {
+                    return false;
+                }
+
+                const selection = {
+                    mask: selectionInfo.mask,
+                    width: selectionInfo.width,
+                    height: selectionInfo.height
+                };
+
+                const region = findMatchingRegionFilter(
+                    layer,
+                    selection
+                );
+
+                // No regional override means the selected area inherits
+                // the global filter state. Both sides are already equal.
+                if (!region) return true;
+
+                // Capture the complete global filter state.
+                const globalState = {
+                    filters: cloneFilterData(layer.filters || []),
+                    activeFilter: layer.activeFilter ?? "none",
+                    filterIntensity: Number(layer.filterIntensity ?? 100),
+                    filterPresetString: layer.filterPresetString ?? "none",
+                    filterPresetAdjustments: cloneFilterData(
+                        layer.filterPresetAdjustments
+                    ),
+                    activePresetId: layer.activePresetId ?? null
+                };
+
+                // Capture the complete regional filter state.
+                const regionalState = {
+                    filters: cloneFilterData(region.filters || []),
+                    activeFilter: region.activeFilter ??
+                        region.filters?.[0] ??
+                        "none",
+                    intensity: Number(region.intensity ?? 100),
+                    adjustments: cloneFilterData(region.adjustments),
+                    presetString: region.presetString ?? "none",
+                    activePresetId: region.activePresetId ?? null
+                };
+
+                // Move the previous regional state to the global area.
+                layer.filters = cloneFilterData(regionalState.filters);
+                layer.activeFilter = regionalState.activeFilter;
+                layer.filterIntensity = regionalState.intensity;
+                layer.filterPresetString = regionalState.presetString;
+                layer.filterPresetAdjustments = cloneFilterData(
+                    regionalState.adjustments
+                );
+                layer.activePresetId = regionalState.activePresetId;
+
+                // Move the previous global state into this region.
+                region.filters = cloneFilterData(globalState.filters);
+                region.activeFilter = globalState.activeFilter;
+                region.intensity = globalState.filterIntensity;
+                region.adjustments = cloneFilterData(
+                    globalState.filterPresetAdjustments
+                );
+                region.presetString = globalState.filterPresetString;
+                region.activePresetId = globalState.activePresetId;
+
+                // Refresh the filter processor.
+                layer.filterPreview = false;
+                Processor().invalidate(layer);
+
+                return true;
+            }
+        });
+    }
+
 
     function applyFilterToCurrentTarget(layer, filters, filterIntensity, preset = null) {
         const selection = getActiveRegionSelection(layer);
@@ -185,17 +295,32 @@
                 layer.regionFilters = [];
             }
 
-            layer.regionFilters.push({
-                id: `region-filter-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            const existingRegion = findMatchingRegionFilter(
+                layer,
+                selection
+            );
+
+            const regionData = {
+                id: existingRegion?.id ||
+                    `region-filter-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
                 mask: selection.mask,
                 width: selection.width,
                 height: selection.height,
-                filters: [...filters],
+                filters: cloneFilterData(filters),
+                activeFilter: filters[0] || "none",
                 intensity: filterIntensity,
                 adjustments: preset?.adjustments
-                    ? { ...preset.adjustments }
-                    : null
-            });
+                    ? cloneFilterData(preset.adjustments)
+                    : null,
+                presetString: preset?.name || "none",
+                activePresetId: preset?.id || null
+            };
+
+            if (existingRegion) {
+                Object.assign(existingRegion, regionData);
+            } else {
+                layer.regionFilters.push(regionData);
+            }
 
         } else {
             layer.filters = [...filters];
@@ -293,7 +418,19 @@
             preset
         );
 
-        if (!getActiveRegionSelection(activeLayer)) {
+        const selection = getActiveRegionSelection(activeLayer);
+
+        if (selection) {
+            const region = findMatchingRegionFilter(
+                activeLayer,
+                selection
+            );
+
+            if (region) {
+                region.activePresetId = preset.id;
+                region.presetString = preset.name || "none";
+            }
+        } else {
             activeLayer.activePresetId = preset.id;
         }
 
@@ -890,6 +1027,7 @@
         }
         createPanel();
         bindSelectionEvents();
+        registerSelectionStateTool();
 
         const button = document.getElementById(buttonId + "Btn") ||
             document.getElementById(buttonId);

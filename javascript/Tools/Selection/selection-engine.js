@@ -9,6 +9,7 @@
     const baseMasks = new Map();
     const revisions = new WeakMap();
     const featherRadii = new WeakMap();
+    const stateTools = new Map();
 
     const VALID_OPERATIONS = new Set([
         'new',
@@ -387,6 +388,103 @@
         };
     }
 
+    // Register a tool that supports regional/global state swapping.
+    // Future tools such as Color Grading and Curves use this same interface.
+    function registerStateTool(toolName, handler) {
+        if (
+            typeof toolName !== 'string' ||
+            !toolName.trim() ||
+            !handler ||
+            typeof handler.swap !== 'function'
+        ) {
+            console.warn(
+                'PhotoCook Selection: Invalid state tool registration.',
+                toolName
+            );
+
+            return false;
+        }
+
+        stateTools.set(toolName, handler);
+
+        return true;
+    }
+
+    function unregisterStateTool(toolName) {
+        return stateTools.delete(toolName);
+    }
+
+    // Swap the effective editing states of the selected area and global area.
+    // The selection mask itself is never modified by this operation.
+    function swapEditingStates(layer) {
+        if (!isValidLayer(layer)) {
+            return {
+                success: false,
+                swapped: [],
+                failed: []
+            };
+        }
+
+        const selectionInfo = getSelectionInfo(layer);
+
+        if (!selectionInfo) {
+            return {
+                success: false,
+                swapped: [],
+                failed: []
+            };
+        }
+
+        const swapped = [];
+        const failed = [];
+
+        for (const [toolName, handler] of stateTools) {
+            try {
+                const result = handler.swap(layer, selectionInfo);
+
+                if (result === true) {
+                    swapped.push(toolName);
+                } else {
+                    failed.push(toolName);
+                }
+            } catch (error) {
+                console.error(
+                    `PhotoCook Selection: ${toolName} state swap failed.`,
+                    error
+                );
+
+                failed.push(toolName);
+            }
+        }
+
+        if (swapped.length > 0) {
+            updateRevision(layer);
+
+            window.dispatchEvent(
+                new CustomEvent('photocook:selection:stateswapped', {
+                    detail: {
+                        layer,
+                        tools: [...swapped],
+                        failed: [...failed],
+                        selectionInfo
+                    }
+                })
+            );
+
+            dispatchChange(
+                layer,
+                masks.get(layer),
+                'stateswapped'
+            );
+        }
+
+        return {
+            success: swapped.length > 0 && failed.length === 0,
+            swapped,
+            failed
+        };
+    }
+
     function invert(layer) {
         if (!getDimensions(layer)) return false;
 
@@ -476,6 +574,9 @@
         hasSelection,
         getSelectionBounds,
         featherSelection,
+        registerStateTool,
+        unregisterStateTool,
+        swapEditingStates,
         invert,
         clear,
         clearAll,

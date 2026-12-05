@@ -954,11 +954,34 @@ updatePolygonControls() {
 
         invert() {
             const layer = this.getSelectedLayer();
-            if (!layer) return false;
+            const engine = window.PhotoCookSelectionEngine;
 
-            return Boolean(
-                window.PhotoCookSelectionEngine?.invert(layer)
-            );
+            if (!this.active || !layer || !engine) {
+                return false;
+            }
+
+            if (typeof engine.swapEditingStates !== 'function') {
+                console.warn(
+                    'PhotoCook Selection: State swap system is unavailable.'
+                );
+                return false;
+            }
+
+            const result = engine.swapEditingStates(layer);
+
+            if (!result?.success) {
+                console.warn(
+                    'PhotoCook Selection: Unable to swap editing states.',
+                    result
+                );
+                return false;
+            }
+
+            // Keep the selection mask exactly as it is.
+            this.cancelDrawing();
+            this.requestRedraw();
+
+            return true;
         },
 
         deselect() {

@@ -69,6 +69,7 @@ window.PhotoCookAdjust = (() => {
             if (!targetLayer) return;
             if (event.detail?.layer !== targetLayer) return;
 
+            // Clear the previous region cache.
             cachedRegionLayer = null;
             cachedRegionRevision = null;
             cachedRegionRecord = null;
@@ -76,12 +77,29 @@ window.PhotoCookAdjust = (() => {
             window.PhotoCookAdjustProcessor?.invalidate(targetLayer);
 
             if (panel) {
+                // Read adjustments belonging to the newly selected region.
+                const globalAdjustments = {
+                    ...(targetLayer.adjustments || {})
+                };
+
+                const regionRecord = getActiveRegionRecord();
+
+                // The new region inherits global values unless it has
+                // its own regional overrides.
+                values = {
+                    ...DEFAULTS,
+                    ...globalAdjustments,
+                    ...(regionRecord?.adjustments || {})
+                };
+
+                updateSlider();
                 notifyChange();
             } else {
                 window.PhotoCookInteraction?.redrawCanvas();
             }
         });
 
+        registerSelectionStateTool();
 
         initialized = true;
     }
@@ -282,37 +300,119 @@ window.PhotoCookAdjust = (() => {
         return record;
     }
 
-function getRegionRecord(layer, mask, create = false) {
-    if (!layer || !mask) return null;
+    function getRegionRecord(layer, mask, create = false) {
+        if (!layer || !mask) return null;
 
-    if (!Array.isArray(layer.regionAdjustments)) {
-        layer.regionAdjustments = [];
-    }
-
-    // Find an existing region with an identical mask.
-    let record = layer.regionAdjustments.find(item => {
-        if (!item?.mask || item.mask.length !== mask.length) {
-            return false;
+        if (!Array.isArray(layer.regionAdjustments)) {
+            layer.regionAdjustments = [];
         }
 
-        for (let i = 0; i < mask.length; i++) {
-            if (item.mask[i] !== mask[i]) return false;
+        // Find an existing region with an identical mask.
+        let record = layer.regionAdjustments.find(item => {
+            if (!item?.mask || item.mask.length !== mask.length) {
+                return false;
+            }
+
+            for (let i = 0; i < mask.length; i++) {
+                if (item.mask[i] !== mask[i]) return false;
+            }
+
+            return true;
+        });
+
+        if (!record && create) {
+            record = {
+                mask: new Uint8Array(mask),
+                adjustments: {}
+            };
+
+            layer.regionAdjustments.push(record);
         }
 
-        return true;
-    });
-
-    if (!record && create) {
-        record = {
-            mask: new Uint8Array(mask),
-            adjustments: {}
-        };
-
-        layer.regionAdjustments.push(record);
+        return record || null;
     }
 
-    return record || null;
-}
+    // Register Adjust with the Selection Engine's shared state-swap system.
+    function registerSelectionStateTool() {
+        const engine = window.PhotoCookSelectionEngine;
+
+        if (!engine?.registerStateTool) {
+            console.warn(
+                'PhotoCook Adjust: Selection state manager is unavailable.'
+            );
+            return;
+        }
+
+        engine.registerStateTool('adjust', {
+            swap(layer, selectionInfo) {
+                if (
+                    !layer ||
+                    !selectionInfo?.mask ||
+                    !layer.img ||
+                    layer.type === 'text'
+                ) {
+                    return false;
+                }
+
+                // Find only the region matching the current selection.
+                const record = getRegionRecord(
+                    layer,
+                    selectionInfo.mask,
+                    false
+                );
+
+                // No regional override means the selected area already
+                // inherits global settings, so there is nothing to swap.
+                if (!record) return true;
+
+                const keys = Object.keys(RANGES);
+
+                // Capture the previous global state.
+                const previousGlobal = {};
+
+                keys.forEach(key => {
+                    const value = Number(layer.adjustments?.[key]);
+                    previousGlobal[key] = Number.isFinite(value)
+                        ? value
+                        : DEFAULTS[key];
+                });
+
+                // Capture the selected region's effective state.
+                // Missing regional values inherit the previous global value.
+                const previousRegional = {
+                    ...previousGlobal
+                };
+
+                keys.forEach(key => {
+                    const value = Number(record.adjustments?.[key]);
+
+                    if (
+                        Object.prototype.hasOwnProperty.call(
+                            record.adjustments || {},
+                            key
+                        ) &&
+                        Number.isFinite(value)
+                    ) {
+                        previousRegional[key] = value;
+                    }
+                });
+
+                // Swap the complete states.
+                layer.adjustments = {
+                    ...previousRegional
+                };
+
+                record.adjustments = {
+                    ...previousGlobal
+                };
+
+                // Refresh the Adjust processor.
+                window.PhotoCookAdjustProcessor?.invalidate(layer);
+
+                return true;
+            }
+        });
+    }
 
     function saveAdjustments(changes) {
         if (!targetLayer || !targetLayer.img || targetLayer.type === 'text') {

@@ -298,33 +298,61 @@
         return output;
     }
 
+
     function getProcessedImage(layer, sourceImage) {
         if (!layer || !sourceImage) return sourceImage;
 
-        const width = sourceImage.naturalWidth ||
+        const sourceWidth = sourceImage.naturalWidth ||
             sourceImage.videoWidth ||
             sourceImage.width;
 
-        const height = sourceImage.naturalHeight ||
+        const sourceHeight = sourceImage.naturalHeight ||
             sourceImage.videoHeight ||
             sourceImage.height;
 
-        if (!width || !height) return sourceImage;
+        if (!sourceWidth || !sourceHeight) return sourceImage;
 
-        // Global filters.
         const globalFilters = getFilterList(layer);
 
-        // Saved regional filters.
         const regionFilters = Array.isArray(layer.regionFilters)
             ? layer.regionFilters
             : [];
 
-        // Nothing to process.
         if (!globalFilters.length && !regionFilters.length) {
             return sourceImage;
         }
 
-        // Cache signature includes global and regional filter state.
+        // During slider movement, render a smaller preview.
+        // Final rendering and export remain full resolution.
+        const hasRegionalFilters = regionFilters.some(region =>
+            region?.mask &&
+            Array.isArray(region.filters) &&
+            region.filters.length > 0
+        );
+
+        // Keep regional filter previews at full resolution so the
+        // selection mask remains accurately aligned while dragging.
+        const isPreview =
+            layer.filterPreview === true && !hasRegionalFilters;
+        const previewMaxSize = 800;
+
+        const previewScale = isPreview
+            ? Math.min(
+                1,
+                previewMaxSize / Math.max(sourceWidth, sourceHeight)
+            )
+            : 1;
+
+        const width = Math.max(
+            1,
+            Math.round(sourceWidth * previewScale)
+        );
+
+        const height = Math.max(
+            1,
+            Math.round(sourceHeight * previewScale)
+        );
+
         const regionSignature = regionFilters.map(region => ({
             id: region.id,
             filters: region.filters,
@@ -339,8 +367,11 @@
             regionSignature,
             revision: layer.filterRevision || 0,
             imageRevision: layer.imageRevision || 0,
+            sourceWidth,
+            sourceHeight,
             width,
-            height
+            height,
+            isPreview
         });
 
         const cached = CACHE.get(layer);
@@ -354,12 +385,14 @@
         }
 
         try {
-            // Read the original image once.
-            const originalCanvas = document.createElement('canvas');
+            // Draw the source at preview or full resolution before
+            // reading pixels. This avoids processing the full image
+            // during slider movement.
+            const originalCanvas = document.createElement("canvas");
             originalCanvas.width = width;
             originalCanvas.height = height;
 
-            const originalContext = originalCanvas.getContext('2d', {
+            const originalContext = originalCanvas.getContext("2d", {
                 willReadFrequently: true
             });
 
@@ -380,7 +413,7 @@
                 height
             );
 
-            // 1. Apply global filters to the complete original image.
+            // Apply global filters to the complete image.
             let finalImageData = globalFilters.length
                 ? processImageData(originalImageData, globalFilters)
                 : new ImageData(
@@ -389,16 +422,17 @@
                     height
                 );
 
-            // 2. Apply saved regional filters.
-            // Each region is processed from the ORIGINAL image, not from
-            // the globally filtered result. This preserves regional overrides.
+            // Apply regional filters from the original image.
+            // This preserves the existing regional override behavior.
             for (const region of regionFilters) {
                 if (
                     !region ||
                     !region.mask ||
-                    region.width !== width ||
-                    region.height !== height ||
-                    region.mask.length !== width * height ||
+                    !Number.isInteger(region.width) ||
+                    !Number.isInteger(region.height) ||
+                    region.width <= 0 ||
+                    region.height <= 0 ||
+                    region.mask.length !== region.width * region.height ||
                     !Array.isArray(region.filters)
                 ) {
                     continue;
@@ -411,7 +445,6 @@
 
                 if (!regionalFilters.length) continue;
 
-                // Process this region's filter configuration.
                 const regionalImageData = processImageData(
                     originalImageData,
                     regionalFilters
@@ -421,39 +454,63 @@
                 const regional = regionalImageData.data;
                 const mask = region.mask;
 
-                // 3. Blend the regional result over the current result.
-                // Mask values support feathered/partially selected edges.
-                for (let i = 0, pixel = 0;
-                    i < output.length;
-                    i += 4, pixel++
-                ) {
-                    const amount = mask[pixel] / 255;
+                // Map the original selection mask to the preview size.
+                // Full-resolution rendering uses the original mask directly.
+// Map the selection mask to the actual processing resolution.
+                        const useOriginalMask =
+                            width === region.width &&
+                            height === region.height;
 
-                    if (amount <= 0) continue;
+                        for (let y = 0; y < height; y++) {
+                            const maskY = useOriginalMask
+                                ? y
+                                : Math.min(
+                                    region.height - 1,
+                                    Math.floor(y * region.height / height)
+                                );
 
-                    output[i] = clamp(
-                        output[i] +
-                        (regional[i] - output[i]) * amount
-                    );
+                            for (let x = 0; x < width; x++) {
+                                const maskX = useOriginalMask
+                                    ? x
+                                    : Math.min(
+                                        region.width - 1,
+                                        Math.floor(x * region.width / width)
+                                    );
 
-                    output[i + 1] = clamp(
-                        output[i + 1] +
-                        (regional[i + 1] - output[i + 1]) * amount
-                    );
+                                const maskIndex =
+                                    maskY * region.width + maskX;
 
-                    output[i + 2] = clamp(
-                        output[i + 2] +
-                        (regional[i + 2] - output[i + 2]) * amount
-                    );
+                        const amount = mask[maskIndex] / 255;
+
+                        if (amount <= 0) continue;
+
+                        const pixelIndex = (y * width + x) * 4;
+
+                        output[pixelIndex] = clamp(
+                            output[pixelIndex] +
+                            (regional[pixelIndex] - output[pixelIndex]) * amount
+                        );
+
+                        output[pixelIndex + 1] = clamp(
+                            output[pixelIndex + 1] +
+                            (regional[pixelIndex + 1] -
+                                output[pixelIndex + 1]) * amount
+                        );
+
+                        output[pixelIndex + 2] = clamp(
+                            output[pixelIndex + 2] +
+                            (regional[pixelIndex + 2] -
+                                output[pixelIndex + 2]) * amount
+                        );
+                    }
                 }
             }
 
-            // Render the final composited image.
-            const finalCanvas = document.createElement('canvas');
+            const finalCanvas = document.createElement("canvas");
             finalCanvas.width = width;
             finalCanvas.height = height;
 
-            const finalContext = finalCanvas.getContext('2d');
+            const finalContext = finalCanvas.getContext("2d");
 
             if (!finalContext) return sourceImage;
 
@@ -469,13 +526,14 @@
 
         } catch (error) {
             console.error(
-                '[PhotoCook Filter] Processing failed:',
+                "[PhotoCook Filter] Processing failed:",
                 error
             );
 
             return sourceImage;
         }
     }
+
 
 
     function invalidate(layer) {
