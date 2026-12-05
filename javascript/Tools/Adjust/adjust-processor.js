@@ -550,8 +550,14 @@ window.PhotoCookAdjustProcessor = (() => {
             return [
                 getMaskId(region.mask),
                 KEYS.map(name => {
-                    const value = Number(region.adjustments[name] ?? 0);
-                    return Number.isFinite(value) ? value : 0;
+                    const hasOverride = Object.prototype.hasOwnProperty.call(
+                        region.adjustments,
+                        name
+                    );
+
+                    const value = Number(region.adjustments[name]);
+
+                    return `${hasOverride ? 1 : 0}:${Number.isFinite(value) ? value : 0}`;
                 }).join(',')
             ].join(':');
         }).join(';');
@@ -567,8 +573,10 @@ window.PhotoCookAdjustProcessor = (() => {
         // Nothing to process.
         const hasRegionalAdjustments = validRegions.some(region =>
             KEYS.some(name => {
-                const value = Number(region.adjustments[name] ?? 0);
-                return Number.isFinite(value) && value !== 0;
+                return (
+                    Object.prototype.hasOwnProperty.call(region.adjustments, name) &&
+                    Number.isFinite(Number(region.adjustments[name]))
+                );
             })
         );
 
@@ -638,8 +646,10 @@ window.PhotoCookAdjustProcessor = (() => {
                 };
 
                 const hasRegionalChanges = KEYS.some(name => {
-                    const value = Number(region.adjustments[name] ?? 0);
-                    return Number.isFinite(value) && value !== 0;
+                    return (
+                        Object.prototype.hasOwnProperty.call(region.adjustments, name) &&
+                        Number.isFinite(Number(region.adjustments[name]))
+                    );
                 });
 
                 if (!hasRegionalChanges) continue;
