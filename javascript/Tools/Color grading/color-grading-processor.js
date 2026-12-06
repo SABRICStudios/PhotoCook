@@ -5,8 +5,9 @@ window.PhotoCookColorGradingProcessor = (() => {
 
     const previewLayers = new WeakSet();
     const renderers = new WeakMap();
+    const regionMaskCache = new WeakMap();
 
-    const PREVIEW_MAX_SIZE = 768;
+    const PREVIEW_MAX_SIZE = 512;
 
     const DEFAULT_STATE = {
         shadows: { hue: 0, saturation: 0, luminance: 0 },
@@ -495,8 +496,15 @@ window.PhotoCookColorGradingProcessor = (() => {
             throw new Error('WebGL context was lost.');
         }
 
-        renderer.canvas.width = outputWidth;
-        renderer.canvas.height = outputHeight;
+        const canvas = renderer.canvas;
+
+        if (
+            canvas.width !== outputWidth ||
+            canvas.height !== outputHeight
+        ) {
+            canvas.width = outputWidth;
+            canvas.height = outputHeight;
+        }
 
         gl.viewport(0, 0, outputWidth, outputHeight);
         gl.disable(gl.BLEND);
@@ -507,17 +515,29 @@ window.PhotoCookColorGradingProcessor = (() => {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, renderer.imageTexture);
 
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        // Upload the source only once per render pass when unchanged.
+        // Regional grading uses the same source image for multiple passes.
+        if (
+            renderer.lastSource !== sourceImage ||
+            renderer.lastSourceWidth !== outputWidth ||
+            renderer.lastSourceHeight !== outputHeight
+        ) {
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
 
-        gl.texImage2D(
-            gl.TEXTURE_2D,
-            0,
-            gl.RGBA,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            sourceImage
-        );
+            gl.texImage2D(
+                gl.TEXTURE_2D,
+                0,
+                gl.RGBA,
+                gl.RGBA,
+                gl.UNSIGNED_BYTE,
+                sourceImage
+            );
+
+            renderer.lastSource = sourceImage;
+            renderer.lastSourceWidth = outputWidth;
+            renderer.lastSourceHeight = outputHeight;
+        }
 
         setWheelUniform(
             gl,
@@ -554,60 +574,50 @@ window.PhotoCookColorGradingProcessor = (() => {
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-        const pixels = new Uint8Array(
-            outputWidth * outputHeight * 4
-        );
-
-        gl.readPixels(
-            0,
-            0,
-            outputWidth,
-            outputHeight,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            pixels
-        );
-
+        // Copy directly from the WebGL canvas.
+        // No readPixels or CPU-side pixel conversion.
         const result = document.createElement('canvas');
 
         result.width = outputWidth;
         result.height = outputHeight;
 
-        const context = result.getContext('2d', { alpha: true });
+        const context = result.getContext('2d', {
+            alpha: true
+        });
 
         if (!context) {
             throw new Error('Unable to create grading output canvas.');
         }
 
-        const imageData = context.createImageData(
-            outputWidth,
-            outputHeight
-        );
-
-        // WebGL pixels are bottom-up; canvas pixels are top-down.
-        const rowLength = outputWidth * 4;
-
-        for (let y = 0; y < outputHeight; y++) {
-            const sourceStart = y * rowLength;
-            const targetStart = (outputHeight - 1 - y) * rowLength;
-
-            imageData.data.set(
-                pixels.subarray(sourceStart, sourceStart + rowLength),
-                targetStart
-            );
-        }
-
-        context.putImageData(imageData, 0, 0);
+        context.drawImage(canvas, 0, 0);
 
         return result;
     }
 
-    function createRegionMaskCanvas(mask, sourceWidth, sourceHeight, targetWidth, targetHeight) {
+
+
+    function createRegionMaskCanvas(
+        mask,
+        sourceWidth,
+        sourceHeight,
+        targetWidth,
+        targetHeight
+    ) {
         if (
             !(mask instanceof Uint8Array) ||
             mask.length !== sourceWidth * sourceHeight
         ) {
             return null;
+        }
+
+        const cacheKey =
+            `${sourceWidth}x${sourceHeight}:` +
+            `${targetWidth}x${targetHeight}`;
+
+        let cached = regionMaskCache.get(mask);
+
+        if (cached?.has(cacheKey)) {
+            return cached.get(cacheKey);
         }
 
         const maskCanvas = document.createElement('canvas');
@@ -624,14 +634,10 @@ window.PhotoCookColorGradingProcessor = (() => {
             sourceHeight
         );
 
-        for (let i = 0; i < mask.length; i++) {
-            const offset = i * 4;
-            const value = mask[i];
+        const data = imageData.data;
 
-            imageData.data[offset] = 255;
-            imageData.data[offset + 1] = 255;
-            imageData.data[offset + 2] = 255;
-            imageData.data[offset + 3] = value;
+        for (let i = 0, j = 3; i < mask.length; i++, j += 4) {
+            data[j] = mask[i];
         }
 
         maskContext.putImageData(imageData, 0, 0);
@@ -653,8 +659,16 @@ window.PhotoCookColorGradingProcessor = (() => {
             targetHeight
         );
 
+        if (!cached) {
+            cached = new Map();
+            regionMaskCache.set(mask, cached);
+        }
+
+        cached.set(cacheKey, resized);
+
         return resized;
     }
+
 
     function compositeRegion(baseImage, regionalImage, maskCanvas) {
         if (!maskCanvas) return baseImage;
@@ -935,6 +949,8 @@ window.PhotoCookColorGradingProcessor = (() => {
         const renderer = renderers.get(layer);
 
         if (renderer) {
+            renderer.lastSource = null;
+
             renderer.gl.getExtension('WEBGL_lose_context')
                 ?.loseContext();
 
