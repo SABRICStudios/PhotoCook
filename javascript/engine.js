@@ -497,10 +497,27 @@ window.PhotoCookEngine = (() => {
             // Image layer rendering
             ctx.translate(layer.x + layer.width / 2, layer.y + layer.height / 2);
             if (layer.rotation) ctx.rotate(layer.rotation * Math.PI / 180);
-            const adjustedImage = window.PhotoCookAdjustProcessor?.getProcessedImage(layer) || layer.img;
-            const processedImage = window.PhotoCookFilterProcessor?.getProcessedImage(layer, adjustedImage) || adjustedImage;
+            // 1. Adjustments
+            const adjustedImage =
+                window.PhotoCookAdjustProcessor?.getProcessedImage(layer) ||
+                layer.img;
 
-            let finalImage = processedImage;
+            // 2. Filters
+            const filteredImage =
+                window.PhotoCookFilterProcessor?.getProcessedImage(
+                    layer,
+                    adjustedImage
+                ) || adjustedImage;
+
+            // 3. Color Grading
+            const gradedImage =
+                window.PhotoCookColorGradingProcessor?.getProcessedImage(
+                    layer,
+                    filteredImage
+                ) || filteredImage;
+
+            // 4. Background Mask
+            let finalImage = gradedImage;
 
             try {
                 finalImage = getMaskedImage(layer, processedImage);
@@ -549,6 +566,7 @@ window.PhotoCookEngine = (() => {
 
         window.PhotoCookAdjustProcessor?.invalidate?.(layer);
         window.PhotoCookFilterProcessor?.invalidate?.(layer);
+        window.PhotoCookColorGradingProcessor?.invalidate?.(layer);
 
         layer.width = oldWidth * scaleX;
         layer.height = oldHeight * scaleY; 
