@@ -43,6 +43,7 @@
             <button id="bg-remover" class="tool-btn">BG-Remover</button>
             <button id="filter" class="tool-btn">Filter</button>
             <button id="selection" class="tool-btn">Selection</button>
+            <button id="grading" class="tool-btn">Grading</button>
         </div>
 
                    <!--Javascript area -->
@@ -82,8 +83,9 @@
         <script src="javascript/Tools/Selection/selection-magic-wand.js"></script>
         <script src="javascript/Tools/Selection/selection-processor.js"></script>
         <script src="javascript/Tools/Selection/selection-interaction.js"></script>
-
-        
+        <script src="javascript/Tools/Color grading/color-grading-processor.js"></script>
+        <script src="javascript/Tools/Color grading/color-grading.js"></script>        
+        <script src="javascript/Tools/Color grading/color-grading-mobile.js"></script>
 
         <script>
             /* PhotoCook — Canvas Setup & Initialization */
@@ -177,6 +179,10 @@
 
                 if (window.PhotoCookFilter) {
                     window.PhotoCookFilter.init('filter');
+                }
+
+                if (window.PhotoCookColorGrading) {
+                    window.PhotoCookColorGrading.init('grading');
                 }
 
                 const backBtn = document.getElementById('back-btn');
