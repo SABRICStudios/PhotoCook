@@ -3047,3 +3047,634 @@
         gap: 20px;
     }
 }
+
+
+
+
+
+/* =========================================================
+   PhotoCook — Color Grading
+   Responsive desktop + mobile UI
+========================================================= */
+
+#color-grading-sub-toolbar {
+    position: fixed;
+    z-index: 1000;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    width: min(940px, calc(100vw - 32px));
+    max-height: min(680px, 72vh);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: #f2f2f2;
+    background: #171717;
+    border: 1px solid #333;
+    border-radius: 16px;
+    box-shadow: 0 12px 45px rgba(0, 0, 0, 0.48);
+    font-family: inherit;
+    box-sizing: border-box;
+}
+
+#color-grading-sub-toolbar *,
+#color-grading-sub-toolbar *::before,
+#color-grading-sub-toolbar *::after {
+    box-sizing: border-box;
+}
+
+#color-grading-sub-toolbar button {
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Header */
+
+#color-grading-sub-toolbar .grading-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid #303030;
+    flex-shrink: 0;
+}
+
+#color-grading-sub-toolbar .grading-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 650;
+    color: #f5f5f5;
+}
+
+#color-grading-sub-toolbar .grading-subtitle {
+    margin-top: 3px;
+    color: #999;
+    font-size: 11px;
+}
+
+#color-grading-sub-toolbar .grading-close-btn {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border: 1px solid #383838;
+    border-radius: 9px;
+    background: #242424;
+    color: #ddd;
+}
+
+#color-grading-sub-toolbar .grading-close-btn:hover {
+    background: #333;
+}
+
+/* Navigation */
+
+#color-grading-sub-toolbar .grading-navigation {
+    flex-shrink: 0;
+    border-bottom: 1px solid #303030;
+}
+
+#color-grading-sub-toolbar .grading-range-tabs {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 9px 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+#color-grading-sub-toolbar .grading-range-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+#color-grading-sub-toolbar .grading-range-tab {
+    min-height: 34px;
+    padding: 7px 14px;
+    flex-shrink: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: #aaa;
+    font-size: 12px;
+    font-weight: 550;
+    white-space: nowrap;
+}
+
+#color-grading-sub-toolbar .grading-range-tab:hover {
+    background: #292929;
+    color: #fff;
+}
+
+#color-grading-sub-toolbar .grading-range-tab.active {
+    background: #303030;
+    border-color: #484848;
+    color: #fff;
+}
+
+/* Main content */
+
+#color-grading-sub-toolbar .grading-range-content,
+#color-grading-sub-toolbar .grading-global-content {
+    min-height: 0;
+    padding: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #555 transparent;
+}
+
+#color-grading-sub-toolbar .grading-wheel-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+#color-grading-sub-toolbar .grading-wheel-card {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 10px;
+    border: 1px solid #303030;
+    border-radius: 12px;
+    background: #202020;
+}
+
+#color-grading-sub-toolbar .grading-wheel-card.active {
+    border-color: #777;
+    background: #252525;
+}
+
+#color-grading-sub-toolbar .grading-wheel-card > * {
+    max-width: 100%;
+}
+
+#color-grading-sub-toolbar .grading-wheel-card h3,
+#color-grading-sub-toolbar .grading-wheel-card h4 {
+    margin: 0;
+    color: #eee;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* Desktop color wheel */
+
+#color-grading-sub-toolbar .grading-wheel {
+    position: relative;
+    width: 170px;
+    height: 170px;
+    max-width: 100%;
+    aspect-ratio: 1;
+    flex-shrink: 0;
+    border-radius: 50%;
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+#color-grading-sub-toolbar .grading-wheel-inner {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    background:
+        radial-gradient(
+            circle,
+            #fff 0%,
+            rgba(255, 255, 255, 0.96) 2%,
+            rgba(255, 255, 255, 0) 72%
+        ),
+        conic-gradient(
+            from 0deg,
+            #ff3030,
+            #ff00b8,
+            #713bff,
+            #176bff,
+            #00c9e8,
+            #00bd72,
+            #c6df00,
+            #ffb000,
+            #ff3030
+        );
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow:
+        inset 0 0 12px rgba(0, 0, 0, 0.2),
+        0 3px 12px rgba(0, 0, 0, 0.2);
+}
+
+#color-grading-sub-toolbar .grading-wheel-center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    transform: translate(-50%, -50%);
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #333;
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+}
+
+#color-grading-sub-toolbar .grading-wheel-indicator {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 17px;
+    height: 17px;
+    transform: translate(-50%, -50%);
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow:
+        0 0 0 1px rgba(0, 0, 0, 0.75),
+        0 2px 5px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+}
+
+#color-grading-sub-toolbar .grading-wheel-values {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    color: #aaa;
+    font-size: 10px;
+}
+
+/* Active wheel controls */
+
+#color-grading-sub-toolbar .grading-active-controls {
+    margin-top: 18px;
+    padding: 15px;
+    border: 1px solid #303030;
+    border-radius: 12px;
+    background: #202020;
+}
+
+#color-grading-sub-toolbar .grading-controls-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+#color-grading-sub-toolbar .grading-controls-title {
+    margin: 0;
+    color: #eee;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#color-grading-sub-toolbar .grading-reset-range,
+#color-grading-sub-toolbar .grading-reset-global {
+    padding: 6px 10px;
+    border: 1px solid #3b3b3b;
+    border-radius: 7px;
+    background: #292929;
+    color: #bbb;
+    font-size: 11px;
+}
+
+#color-grading-sub-toolbar .grading-reset-range:hover,
+#color-grading-sub-toolbar .grading-reset-global:hover {
+    background: #383838;
+    color: #fff;
+}
+
+/* Slider rows */
+
+#color-grading-sub-toolbar .grading-slider-list,
+#color-grading-sub-toolbar .grading-global-sliders {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+#color-grading-sub-toolbar .grading-slider-row {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+#color-grading-sub-toolbar .grading-slider-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: #c9c9c9;
+    font-size: 12px;
+}
+
+#color-grading-sub-toolbar .grading-slider-output {
+    min-width: 36px;
+    text-align: right;
+    color: #f0f0f0;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+#color-grading-sub-toolbar .grading-slider {
+    width: 100%;
+    height: 5px;
+    margin: 0;
+    padding: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0;
+    border-radius: 10px;
+    outline: none;
+    background: linear-gradient(
+        to right,
+        #777 0%,
+        #777 var(--grading-progress, 50%),
+        #414141 var(--grading-progress, 50%),
+        #414141 100%
+    );
+    cursor: pointer;
+    touch-action: pan-y;
+}
+
+#color-grading-sub-toolbar .grading-slider::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+    appearance: none;
+    -webkit-appearance: none;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #bdbdbd;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+#color-grading-sub-toolbar .grading-slider::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #bdbdbd;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* Global controls */
+
+#color-grading-sub-toolbar .grading-global-content {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+#color-grading-sub-toolbar .grading-global-sliders {
+    padding: 15px;
+    border: 1px solid #303030;
+    border-radius: 12px;
+    background: #202020;
+}
+
+/* Footer */
+
+#color-grading-sub-toolbar .grading-footer {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-top: 1px solid #303030;
+    background: #191919;
+}
+
+#color-grading-sub-toolbar .grading-reset-all,
+#color-grading-sub-toolbar .grading-done-btn {
+    min-height: 36px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#color-grading-sub-toolbar .grading-reset-all {
+    border: 1px solid #3b3b3b;
+    background: #252525;
+    color: #bbb;
+}
+
+#color-grading-sub-toolbar .grading-reset-all:hover {
+    background: #353535;
+    color: #fff;
+}
+
+#color-grading-sub-toolbar .grading-done-btn {
+    border: 1px solid #eee;
+    background: #eee;
+    color: #171717;
+}
+
+#color-grading-sub-toolbar .grading-done-btn:hover {
+    background: #d5d5d5;
+}
+
+/* Smaller desktop / tablet */
+
+@media (max-width: 760px) {
+    #color-grading-sub-toolbar {
+        width: min(620px, calc(100vw - 20px));
+        max-height: 68vh;
+        bottom: 10px;
+    }
+
+    #color-grading-sub-toolbar .grading-wheel {
+        width: 145px;
+        height: 145px;
+    }
+
+    #color-grading-sub-toolbar .grading-wheel-grid {
+        gap: 8px;
+    }
+
+    #color-grading-sub-toolbar .grading-wheel-card {
+        padding: 12px 6px;
+    }
+}
+
+/* Mobile */
+
+@media (max-width: 600px) {
+    #color-grading-sub-toolbar {
+        left: 0;
+        bottom: 0;
+        transform: none;
+        width: 100%;
+        max-height: 68dvh;
+        border-radius: 16px 16px 0 0;
+        border-bottom: 0;
+    }
+
+    #color-grading-sub-toolbar .grading-header {
+        padding: 11px 14px;
+    }
+
+    #color-grading-sub-toolbar .grading-title {
+        font-size: 15px;
+    }
+
+    #color-grading-sub-toolbar .grading-range-tabs {
+        padding: 8px 10px;
+        gap: 4px;
+    }
+
+    #color-grading-sub-toolbar .grading-range-tab {
+        min-height: 36px;
+        padding: 8px 12px;
+        font-size: 11px;
+    }
+
+    #color-grading-sub-toolbar .grading-range-content,
+    #color-grading-sub-toolbar .grading-global-content {
+        padding: 12px;
+    }
+
+    /* Show only the selected wheel on mobile */
+
+    #color-grading-sub-toolbar .grading-wheel-grid {
+        display: flex;
+        justify-content: center;
+    }
+
+    #color-grading-sub-toolbar .grading-wheel-card {
+        display: none;
+        width: 100%;
+        max-width: 340px;
+        padding: 12px;
+    }
+
+    #color-grading-sub-toolbar .grading-wheel-card.active {
+        display: flex;
+    }
+
+    /* Horizontal rainbow hue bar */
+
+    #color-grading-sub-toolbar .grading-wheel {
+        position: relative;
+        width: 100%;
+        height: 28px;
+        max-width: none;
+        aspect-ratio: auto;
+        flex-shrink: 0;
+        border-radius: 7px;
+        cursor: ew-resize;
+        touch-action: none;
+        overflow: visible;
+    }
+
+    #color-grading-sub-toolbar .grading-wheel-inner {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        border-radius: 7px;
+
+        background: linear-gradient(
+            to right,
+            #ff3030 0%,
+            #ff00b8 16.66%,
+            #713bff 33.33%,
+            #176bff 50%,
+            #00c9e8 66.66%,
+            #00bd72 83.33%,
+            #c6df00 91.66%,
+            #ffb000 96%,
+            #ff3030 100%
+        );
+
+        border: 1px solid rgba(255, 255, 255, 0.25);
+
+        box-shadow:
+            inset 0 1px 4px rgba(0, 0, 0, 0.25),
+            0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+
+    #color-grading-sub-toolbar .grading-wheel-center {
+        display: none;
+    }
+
+    /* Hue position indicator */
+
+    #color-grading-sub-toolbar .grading-wheel-indicator {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 13px;
+        height: 34px;
+        transform: translate(-50%, -50%);
+        border: 2px solid #fff;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.2);
+        box-shadow:
+            0 0 0 1px rgba(0, 0, 0, 0.7),
+            0 2px 5px rgba(0, 0, 0, 0.35);
+        pointer-events: none;
+    }
+
+    #color-grading-sub-toolbar .grading-active-controls {
+        margin-top: 12px;
+        padding: 13px;
+    }
+
+    #color-grading-sub-toolbar .grading-slider-list,
+    #color-grading-sub-toolbar .grading-global-sliders {
+        gap: 17px;
+    }
+
+    #color-grading-sub-toolbar .grading-slider {
+        height: 6px;
+    }
+
+    #color-grading-sub-toolbar .grading-slider::-webkit-slider-thumb {
+        width: 19px;
+        height: 19px;
+    }
+
+    #color-grading-sub-toolbar .grading-footer {
+        padding: 10px 13px;
+        padding-bottom: max(10px, env(safe-area-inset-bottom));
+    }
+
+    #color-grading-sub-toolbar .grading-reset-all,
+    #color-grading-sub-toolbar .grading-done-btn {
+        min-height: 39px;
+        padding: 9px 17px;
+    }
+}
+
+/* Very narrow screens */
+
+@media (max-width: 360px) {
+    #color-grading-sub-toolbar .grading-wheel {
+        width: 100%;
+    }
+
+    #color-grading-sub-toolbar .grading-range-tab {
+        padding: 7px 9px;
+    }
+
+    #color-grading-sub-toolbar .grading-footer {
+        gap: 8px;
+    }
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+    #color-grading-sub-toolbar *,
+    #color-grading-sub-toolbar *::before,
+    #color-grading-sub-toolbar *::after {
+        scroll-behavior: auto !important;
+        transition: none !important;
+        animation: none !important;
+    }
+}
