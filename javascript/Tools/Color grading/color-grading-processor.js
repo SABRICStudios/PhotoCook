@@ -100,6 +100,7 @@ window.PhotoCookColorGradingProcessor = (() => {
             return rgb + vec3(m);
         }
 
+
         vec3 applyWheel(vec3 color, vec3 wheel, float weight) {
             float hue = wheel.x;
             float saturation = wheel.y;
@@ -112,24 +113,35 @@ window.PhotoCookColorGradingProcessor = (() => {
                 return color;
             }
 
-            vec3 hsl = rgbToHsl(color);
-
+            // Create the selected hue.
             vec3 tint = hslToRgb(
                 vec3(hue / 360.0, 1.0, 0.5)
             );
 
+            // Preserve the image's original brightness.
             float amount = clamp(saturation * weight, 0.0, 1.0);
 
-            vec3 graded = mix(
+            float colorLuminance = dot(
                 color,
-                color * tint * 1.65,
-                amount
+                vec3(0.299, 0.587, 0.114)
             );
 
+            float tintLuminance = dot(
+                tint,
+                vec3(0.299, 0.587, 0.114)
+            );
+
+            // Use tint chroma instead of multiplying RGB channels.
+            vec3 tintChroma = tint - vec3(tintLuminance);
+
+            vec3 graded = color + tintChroma * amount * 0.65;
+
+            // Apply luminance adjustment separately.
             graded += vec3(luminance * weight * 0.25);
 
             return clamp(graded, 0.0, 1.0);
         }
+
 
         vec3 applyGlobalSaturation(vec3 color, float amount) {
             float luminance = dot(
@@ -488,6 +500,7 @@ window.PhotoCookColorGradingProcessor = (() => {
         );
     }
 
+
     function renderPass(layer, sourceImage, state, outputWidth, outputHeight) {
         const renderer = getRenderer(layer);
         const gl = renderer.gl;
@@ -514,6 +527,20 @@ window.PhotoCookColorGradingProcessor = (() => {
 
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, renderer.imageTexture);
+
+        // IMPORTANT: Upload the actual source image.
+        // Do not skip this for canvases that may have changed.
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+
+        gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RGBA,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            sourceImage
+        );
 
         setWheelUniform(
             gl,
@@ -550,8 +577,7 @@ window.PhotoCookColorGradingProcessor = (() => {
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-        // Copy directly from the WebGL canvas.
-        // No readPixels or CPU-side pixel conversion.
+        // Copy GPU output directly to a 2D canvas.
         const result = document.createElement('canvas');
 
         result.width = outputWidth;
@@ -564,6 +590,8 @@ window.PhotoCookColorGradingProcessor = (() => {
         if (!context) {
             throw new Error('Unable to create grading output canvas.');
         }
+
+        context.drawImage(canvas, 0, 0);
 
         return result;
     }
