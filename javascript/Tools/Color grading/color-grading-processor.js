@@ -515,30 +515,6 @@ window.PhotoCookColorGradingProcessor = (() => {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, renderer.imageTexture);
 
-        // Upload the source only once per render pass when unchanged.
-        // Regional grading uses the same source image for multiple passes.
-        if (
-            renderer.lastSource !== sourceImage ||
-            renderer.lastSourceWidth !== outputWidth ||
-            renderer.lastSourceHeight !== outputHeight
-        ) {
-            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-
-            gl.texImage2D(
-                gl.TEXTURE_2D,
-                0,
-                gl.RGBA,
-                gl.RGBA,
-                gl.UNSIGNED_BYTE,
-                sourceImage
-            );
-
-            renderer.lastSource = sourceImage;
-            renderer.lastSourceWidth = outputWidth;
-            renderer.lastSourceHeight = outputHeight;
-        }
-
         setWheelUniform(
             gl,
             renderer.locations.shadows,
@@ -588,8 +564,6 @@ window.PhotoCookColorGradingProcessor = (() => {
         if (!context) {
             throw new Error('Unable to create grading output canvas.');
         }
-
-        context.drawImage(canvas, 0, 0);
 
         return result;
     }
