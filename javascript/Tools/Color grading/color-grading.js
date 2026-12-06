@@ -64,8 +64,10 @@ window.PhotoCookColorGrading = (() => {
     let cachedRegionRevision = null;
     let cachedRegionRecord = null;
 
-    let redrawScheduled = false;
+    const PREVIEW_INTERVAL = 1000 / 30; // Target 30 FPS
+
     let pendingPreviewFrame = null;
+    let lastPreviewTime = 0;
     let wheelPointer = null;
 
     // --------------------------------------------------
@@ -1063,6 +1065,25 @@ window.PhotoCookColorGrading = (() => {
     // PREVIEW & REDRAW
     // --------------------------------------------------
 
+    function schedulePreviewRedraw() {
+        if (pendingPreviewFrame !== null) return;
+
+        pendingPreviewFrame = requestAnimationFrame(function previewFrame() {
+            const now = performance.now();
+            const elapsed = now - lastPreviewTime;
+
+            if (elapsed < PREVIEW_INTERVAL) {
+                pendingPreviewFrame = requestAnimationFrame(previewFrame);
+                return;
+            }
+
+            pendingPreviewFrame = null;
+            lastPreviewTime = now;
+
+            window.PhotoCookInteraction?.redrawCanvas();
+        });
+    }
+
     function notifyChange() {
         saveState();
 
@@ -1076,15 +1097,7 @@ window.PhotoCookColorGrading = (() => {
             onChangeCallback(getValues());
         }
 
-        if (!redrawScheduled) {
-            redrawScheduled = true;
-
-            requestAnimationFrame(() => {
-                redrawScheduled = false;
-
-                window.PhotoCookInteraction?.redrawCanvas();
-            });
-        }
+        schedulePreviewRedraw();
     }
 
     function finishInteraction() {
@@ -1099,6 +1112,9 @@ window.PhotoCookColorGrading = (() => {
             targetLayer,
             false
         );
+
+        // Always render the final value immediately.
+        lastPreviewTime = performance.now();
 
         window.PhotoCookInteraction?.redrawCanvas();
     }
