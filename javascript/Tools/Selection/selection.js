@@ -25,7 +25,8 @@
 
         selectionAwareTools: new Set([
             'adjust',
-            'filter'
+            'filter',
+            'grading'
         ]),
 
         canvas: null,
