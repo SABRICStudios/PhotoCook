@@ -497,51 +497,82 @@ window.PhotoCookEngine = (() => {
             // Image layer rendering
             ctx.translate(layer.x + layer.width / 2, layer.y + layer.height / 2);
             if (layer.rotation) ctx.rotate(layer.rotation * Math.PI / 180);
+
+            // Run each processor safely. A failure in one tool must not
+            // prevent the remaining layer or canvas from rendering.
+            function runProcessor(name, processor, input) {
+                if (typeof processor !== 'function') return input;
+
+                try {
+                    return processor(input) || input;
+                } catch (error) {
+                    console.error(`[PhotoCook ${name}] Processing failed:`, error);
+                    return input;
+                }
+            }
+
             // 1. Adjustments
-            const adjustedImage =
-                window.PhotoCookAdjustProcessor?.getProcessedImage(layer) ||
-                layer.img;
+            const adjustedImage = runProcessor(
+                'Adjust',
+                image => window.PhotoCookAdjustProcessor?.getProcessedImage?.(layer),
+                layer.img
+            );
 
             // 2. Filters
-            const filteredImage =
-                window.PhotoCookFilterProcessor?.getProcessedImage(
-                    layer,
-                    adjustedImage
-                ) || adjustedImage;
+            const filteredImage = runProcessor(
+                'Filters',
+                image => window.PhotoCookFilterProcessor?.getProcessedImage?.(layer, image),
+                adjustedImage
+            );
 
             // 3. Color Grading
-            const gradedImage =
-                window.PhotoCookColorGradingProcessor?.getProcessedImage(
-                    layer,
-                    filteredImage
-                ) || filteredImage;
+            const gradedImage = runProcessor(
+                'Color Grading',
+                image => window.PhotoCookColorGradingProcessor?.getProcessedImage?.(layer, image),
+                filteredImage
+            );
 
             // 4. Background Mask
             let finalImage = gradedImage;
 
             try {
-                finalImage = getMaskedImage(layer, processedImage);
+                finalImage = getMaskedImage(layer, gradedImage) || gradedImage;
             } catch (error) {
-                console.error("[PhotoCook BG] Mask rendering failed:", error);
+                console.error('[PhotoCook BG] Mask rendering failed:', error);
+                finalImage = gradedImage;
             }
 
-        const canvasFilters = [
-            layer.filterString,
-            layer.filterPresetString
-        ].filter(value => typeof value === 'string' && value.trim() && value.trim() !== 'none');
+            const canvasFilters = [
+                layer.filterString,
+                layer.filterPresetString
+            ].filter(value =>
+                typeof value === 'string' &&
+                value.trim() &&
+                value.trim() !== 'none'
+            );
 
-        ctx.filter = canvasFilters.length ? canvasFilters.join(' ') : 'none';
+            ctx.filter = canvasFilters.length
+                ? canvasFilters.join(' ')
+                : 'none';
 
-        ctx.drawImage(
-            finalImage,
-            -layer.width / 2,
-            -layer.height / 2,
-            layer.width,
-            layer.height
-        );}
+            // A failed or invalid image source should not abort the render.
+            try {
+                if (finalImage) {
+                    ctx.drawImage(
+                        finalImage,
+                        -layer.width / 2,
+                        -layer.height / 2,
+                        layer.width,
+                        layer.height
+                    );
+                }
+            } catch (error) {
+                console.error('[PhotoCook Engine] Layer drawing failed:', error);
+            };
+
         
         ctx.restore();
-    }
+    }}
 
 
 

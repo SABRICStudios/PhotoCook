@@ -322,19 +322,8 @@
             return sourceImage;
         }
 
-        // During slider movement, render a smaller preview.
-        // Final rendering and export remain full resolution.
-        const hasRegionalFilters = regionFilters.some(region =>
-            region?.mask &&
-            Array.isArray(region.filters) &&
-            region.filters.length > 0
-        );
-
-        // Keep regional filter previews at full resolution so the
-        // selection mask remains accurately aligned while dragging.
-        const isPreview =
-            layer.filterPreview === true && !hasRegionalFilters;
-        const previewMaxSize = 800;
+        const isPreview = layer.filterPreview === true;
+        const previewMaxSize = 2048;
 
         const previewScale = isPreview
             ? Math.min(
