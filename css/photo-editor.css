@@ -72,41 +72,164 @@ header {
 /*header ends*/
 
 /*Tool bar*/
- 
-#toolbar{
+
+/* =========================================================
+   PhotoCook — Fixed Add Image + Scrollable Toolbar
+========================================================= */
+
+#toolbar {
     position: fixed;
     bottom: 0;
     left: 0;
+
     width: 100%;
     height: 10vh;
+    min-height: 70px;
+
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+
     background-color: #16151a;
     border-top: 2px solid #29282d;
 
-    display: flex;
-    gap: 5px;
-    align-items: center;
-    justify-content: center;
+    box-sizing: border-box;
+    overflow: hidden;
     z-index: 900;
 }
 
-#toolbar > button{
-    width: 18vw;
-    height: 8vh;
+/* ---------------------------------------------------------
+   Fixed Add Image Button
+--------------------------------------------------------- */
+
+#toolbar-add {
+    flex: 0 0 75px;
+    height: 100%;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background-color: #16151a;
+    border-right: 1px solid #29282d;
+
+    position: relative;
+    z-index: 2;
+}
+
+#toolbar-add #add-img {
+    flex: 0 0 auto;
+
+    width: 13vw;
+    max-width: 52px;
+    height: 52px;
+
     background-color: #0f0f11;
     color: #ffffff;
+
     border: 2px solid #29282d;
-    border-radius: 8px;
+    border-radius: 50%;
+
+    font-size: 30px;
     cursor: pointer;
-    pointer-events: auto;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
 }
 
-#toolbar > #add-img{
-    width: 13vw;
-    border-radius: 50%;
-    font-size: 30px;
+/* ---------------------------------------------------------
+   Scrollable Tool Area
+--------------------------------------------------------- */
+
+#toolbar-scroll {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+
+    gap: 5px;
+    padding: 0 10px;
+
+    box-sizing: border-box;
+
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+
+    cursor: grab;
+
+    user-select: none;
+    -webkit-user-select: none;
 }
+
+#toolbar-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+#toolbar-scroll.dragging {
+    cursor: grabbing;
+}
+
+/* ---------------------------------------------------------
+   Original Tool Button Appearance
+--------------------------------------------------------- */
+
+#toolbar-scroll > button {
+    flex: 0 0 18vw;
+
+    width: 18vw;
+    height: 8vh;
+
+    background-color: #0f0f11;
+    color: #ffffff;
+
+    border: 2px solid #29282d;
+    border-radius: 8px;
+
+    cursor: pointer;
+    pointer-events: auto;
+
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+
+    white-space: nowrap;
+}
+
+/* ---------------------------------------------------------
+   Mobile Adjustments
+--------------------------------------------------------- */
+
+@media (max-width: 600px) {
+
+    #toolbar-add {
+        flex-basis: 65px;
+    }
+
+    #toolbar-add #add-img {
+        width: 46px;
+        height: 46px;
+    }
+
+    #toolbar-scroll > button {
+        flex-basis: 18vw;
+        height: 7vh;
+    }
+}
+
+
 
 /*canvas*/
 

@@ -35,16 +35,29 @@
                     <button id="pan-toggle" title="Pan Canvas">✋</button>
                 </div>
         </div>
+
         <div id="toolbar">
-            <button id="add-img">+</button>
-            <button id="crop" class="tool-btn">Crop</button>
-            <button id="text" class="tool-btn">Text</button>
-            <button id="adjust" class="tool-btn">Adjust</button>
-            <button id="bg-remover" class="tool-btn">BG-Remover</button>
-            <button id="filter" class="tool-btn">Filter</button>
-            <button id="selection" class="tool-btn">Selection</button>
-            <button id="grading" class="tool-btn">Grading</button>
+
+            <!-- Fixed button -->
+            <div id="toolbar-add">
+                <button id="add-img">+</button>
+            </div>
+
+            <!-- Scrollable buttons -->
+            <div id="toolbar-scroll">
+                <button id="crop" class="tool-btn">Crop</button>
+                <button id="resize" class="tool-btn">Resize</button>
+                <button id="rotate" class="tool-btn">Rotate</button>
+                <button id="text" class="tool-btn">Text</button>
+                <button id="adjust" class="tool-btn">Adjust</button>
+                <button id="bg-remover" class="tool-btn">BG-Remover</button>
+                <button id="filter" class="tool-btn">Filter</button>
+                <button id="selection" class="tool-btn">Selection</button>
+                <button id="grading" class="tool-btn">Grading</button>
+            </div>
+
         </div>
+
 
                    <!--Javascript area -->
 
@@ -52,6 +65,13 @@
         <script src="javascript/Export/export.js"></script>
         <script src="javascript/Import/import.js"></script>
         <script src="javascript/layer-manager.js"></script>
+        <!-----Smart Guide----->
+        <script src="javascript/Interaction/auto-align.js"></script>
+        <!--------------------->
+        <!--Resize and rotate-->
+        <script src="javascript/Tools/Transform/resize.js"></script>
+        <script src="javascript/Tools/Transform/rotate.js"></script>
+        <!--------------------->
         <script src="javascript/Interaction/interaction.js"></script>
         <script src="javascript/Interaction/marquee.js"></script>
 
@@ -91,6 +111,81 @@
             /* PhotoCook — Canvas Setup & Initialization */
             (() => {
                 'use strict';
+
+                const toolbar = document.getElementById('toolbar-scroll');
+
+                if (toolbar) {
+                    let isMouseDown = false;
+                    let hasDragged = false;
+
+                    let startX = 0;
+                    let startScrollLeft = 0;
+
+                    const DRAG_THRESHOLD = 5;
+
+                    toolbar.addEventListener('pointerdown', (event) => {
+                        // Mouse only.
+                        // Touch scrolling is handled natively by the browser.
+                        if (event.pointerType !== 'mouse') return;
+                        if (event.button !== 0) return;
+
+                        isMouseDown = true;
+                        hasDragged = false;
+
+                        startX = event.clientX;
+                        startScrollLeft = toolbar.scrollLeft;
+                    });
+
+                    document.addEventListener('pointermove', (event) => {
+                        if (!isMouseDown) return;
+                        if (event.pointerType !== 'mouse') return;
+
+                        const deltaX = event.clientX - startX;
+
+                        // Only start dragging after a small movement.
+                        if (!hasDragged && Math.abs(deltaX) > DRAG_THRESHOLD) {
+                            hasDragged = true;
+                            toolbar.classList.add('dragging');
+                        }
+
+                        if (hasDragged) {
+                            toolbar.scrollLeft = startScrollLeft - deltaX;
+                            event.preventDefault();
+                        }
+                    }, { passive: false });
+
+                    document.addEventListener('pointerup', () => {
+                        if (!isMouseDown) return;
+
+                        isMouseDown = false;
+                        toolbar.classList.remove('dragging');
+
+                        if (hasDragged) {
+                            // Prevent the click generated after a drag.
+                            toolbar.dataset.dragged = 'true';
+
+                            setTimeout(() => {
+                                delete toolbar.dataset.dragged;
+                            }, 0);
+                        }
+                    });
+
+                    document.addEventListener('pointercancel', () => {
+                        isMouseDown = false;
+                        hasDragged = false;
+                        toolbar.classList.remove('dragging');
+                    });
+
+                    // Stop accidental tool activation after dragging.
+                    toolbar.addEventListener('click', (event) => {
+                        if (toolbar.dataset.dragged === 'true') {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            event.stopImmediatePropagation();
+                        }
+                    }, true);
+                }
+
 
                 const canvas = document.querySelector('canvas');
                 if (!canvas) return;

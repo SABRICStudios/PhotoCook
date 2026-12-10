@@ -114,6 +114,29 @@ window.PhotoCookMarquee = (() => {
         };
     }
 
+    function isInsideRestrictedHandle(canvasPos, layer) {
+        if (!layer?.isSelected) return false;
+
+        const EXTRA_SPACE = 18; // Extra protection around each handle
+
+        const handles = [
+            layer.handleBounds,
+            layer.rotateBounds,
+            layer.resizeBounds
+        ];
+
+        return handles.some(handle => {
+            if (!handle) return false;
+
+            const radius = (handle.radius || 30) + EXTRA_SPACE;
+
+            return Math.hypot(
+                canvasPos.x - handle.x,
+                canvasPos.y - handle.y
+            ) <= radius;
+        });
+    }
+
     /* PhotoCook — Canvas Selection Handles Overlay */
     function renderMarquee(ctx, layer) {
         if (!layer || !layer.isSelected) return;
@@ -230,22 +253,29 @@ window.PhotoCookMarquee = (() => {
         if (clickedTextAction) return;
 
         let clickedOnItem = false;
+
+        // First, protect all selected layer handles from marquee activation.
+        for (let i = layers.length - 1; i >= 0; i--) {
+            const layer = layers[i];
+
+            if (isInsideRestrictedHandle(canvasPos, layer)) {
+                return;
+            }
+        }
+
+        // Then check whether the pointer is inside an object.
         for (let i = layers.length - 1; i >= 0; i--) {
             const layer = layers[i];
             const bounds = getLayerBounds(layer);
-            
-            // Check bounding overlap for images or text layers
-            if (canvasPos.x >= bounds.x && canvasPos.x <= bounds.x + bounds.width && 
-                canvasPos.y >= bounds.y && canvasPos.y <= bounds.y + bounds.height) {
+
+            if (
+                canvasPos.x >= bounds.x &&
+                canvasPos.x <= bounds.x + bounds.width &&
+                canvasPos.y >= bounds.y &&
+                canvasPos.y <= bounds.y + bounds.height
+            ) {
                 clickedOnItem = true;
                 break;
-            }
-            if (layer.isSelected && layer.handleBounds) {
-                const h = layer.handleBounds;
-                if (Math.hypot(canvasPos.x - h.x, canvasPos.y - h.y) <= h.radius) {
-                    clickedOnItem = true;
-                    break;
-                }
             }
         }
 
