@@ -1,0 +1,671 @@
+
+/* PhotoCook — Layers Panel */
+window.PhotoCookLayers = (() => {
+    'use strict';
+
+    let panel = null;
+    let list = null;
+    let initialized = false;
+    let draggedLayer = null;
+
+    const manager = () => window.PhotoCookLayerManager;
+    const getLayers = () => manager()?.getLayers?.() || [];
+
+    /* ----------------------------------------
+       UTILITIES
+    ---------------------------------------- */
+
+    function getLayerName(layer, index) {
+        if (layer.name) return layer.name;
+
+        return layer.type === 'text'
+            ? `Text ${index + 1}`
+            : `Image ${index + 1}`;
+    }
+
+    function getSelectedLayer() {
+        return manager()?.getSelectedLayer?.() ||
+            getLayers().find(layer => layer.isSelected) ||
+            null;
+    }
+
+    function redrawCanvas() {
+        if (typeof window.PhotoCookInteraction?.redrawCanvas === 'function') {
+            window.PhotoCookInteraction.redrawCanvas();
+        } else {
+            window.PhotoCookEngine?.render?.();
+        }
+    }
+
+    function createButton(label, title, onClick) {
+        const button = document.createElement('button');
+
+        button.type = 'button';
+        button.className = 'pc-layer-action';
+        button.textContent = label;
+        button.title = title;
+        button.setAttribute('aria-label', title);
+
+        button.addEventListener('click', event => {
+            event.stopPropagation();
+            onClick(event);
+        });
+
+        return button;
+    }
+
+    /* ----------------------------------------
+       THUMBNAILS
+    ---------------------------------------- */
+
+    function getThumbnail(layer) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#252525';
+        ctx.fillRect(0, 0, 64, 64);
+
+        try {
+            if (layer.type === 'text') {
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 10px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                ctx.fillText(
+                    String(layer.text || 'Text').slice(0, 18),
+                    32,
+                    32,
+                    56
+                );
+            } else if (layer.img) {
+                const image = layer.img;
+
+                const width =
+                    image.naturalWidth ||
+                    image.videoWidth ||
+                    image.width;
+
+                const height =
+                    image.naturalHeight ||
+                    image.videoHeight ||
+                    image.height;
+
+                if (width > 0 && height > 0) {
+                    const scale = Math.min(56 / width, 56 / height);
+                    const w = width * scale;
+                    const h = height * scale;
+
+                    ctx.drawImage(
+                        image,
+                        (64 - w) / 2,
+                        (64 - h) / 2,
+                        w,
+                        h
+                    );
+                }
+            }
+        } catch (error) {
+            console.warn(
+                '[PhotoCook Layers] Thumbnail unavailable:',
+                error
+            );
+        }
+
+        return canvas.toDataURL('image/png');
+    }
+
+    /* ----------------------------------------
+       PANEL OPEN / CLOSE
+    ---------------------------------------- */
+
+    function setOpen(open) {
+        if (!panel) return;
+
+        const toggle = document.getElementById('layers-toggle');
+
+        panel.classList.toggle('open', open);
+
+        if (toggle) {
+            toggle.classList.toggle('active', open);
+            toggle.setAttribute('aria-expanded', String(open));
+        }
+    }
+
+    function togglePanel() {
+        if (!panel) return;
+
+        setOpen(!panel.classList.contains('open'));
+    }
+
+    function toggleMinimize() {
+        if (!panel) return;
+
+        const minimized = panel.classList.toggle('minimized');
+        const button = panel.querySelector('.pc-layers-minimize');
+
+        if (button) {
+            button.textContent = minimized ? '+' : '−';
+            button.title = minimized ? 'Expand layers' : 'Minimize layers';
+            button.setAttribute('aria-label', button.title);
+            button.setAttribute('aria-expanded', String(!minimized));
+        }
+    }
+
+    function bindToggle() {
+        const toggle = document.getElementById('layers-toggle');
+
+        if (!toggle) {
+            console.error('[PhotoCook Layers] #layers-toggle was not found.');
+            return;
+        }
+
+        toggle.addEventListener('click', togglePanel);
+        toggle.setAttribute('aria-expanded', 'false');
+    }
+
+    /* ----------------------------------------
+       LAYER SELECTION
+    ---------------------------------------- */
+
+    function selectLayer(layer) {
+        if (!layer || layer.visible === false) return;
+
+        getLayers().forEach(item => {
+            item.isSelected = item === layer;
+
+            if (item !== layer) {
+                item.handleBounds = null;
+            }
+        });
+
+        render();
+        redrawCanvas();
+    }
+
+    /* ----------------------------------------
+       RENAME
+    ---------------------------------------- */
+
+    function renameLayer(layer, input) {
+        const value = input.value.trim();
+
+        if (!value) {
+            input.value = layer.name || 'Layer';
+            return;
+        }
+
+        layer.name = value;
+        input.blur();
+
+        render();
+    }
+
+    /* ----------------------------------------
+       DUPLICATE
+    ---------------------------------------- */
+
+    function cloneValue(value) {
+        if (value === null || typeof value !== 'object') {
+            return value;
+        }
+
+        if (
+            value instanceof HTMLImageElement ||
+            value instanceof HTMLCanvasElement ||
+            value instanceof HTMLVideoElement ||
+            (typeof ImageBitmap !== 'undefined' &&
+                value instanceof ImageBitmap)
+        ) {
+            return value;
+        }
+
+        if (typeof ImageData !== 'undefined' && value instanceof ImageData) {
+            return new ImageData(
+                new Uint8ClampedArray(value.data),
+                value.width,
+                value.height
+            );
+        }
+
+        if (ArrayBuffer.isView(value)) {
+            return new value.constructor(value);
+        }
+
+        if (value instanceof ArrayBuffer) {
+            return value.slice(0);
+        }
+
+        if (Array.isArray(value)) {
+            return value.map(cloneValue);
+        }
+
+        const prototype = Object.getPrototypeOf(value);
+
+        if (prototype === Object.prototype || prototype === null) {
+            const copy = {};
+
+            Object.keys(value).forEach(key => {
+                copy[key] = cloneValue(value[key]);
+            });
+
+            return copy;
+        }
+
+        return value;
+    }
+
+    function duplicateLayer(layer) {
+        if (!layer) return;
+
+        const layers = getLayers();
+        const index = layers.indexOf(layer);
+
+        if (index < 0) return;
+
+        const duplicate = cloneValue(layer);
+
+        layers.forEach(item => {
+            item.isSelected = false;
+            item.handleBounds = null;
+        });
+
+        duplicate.isSelected = true;
+        duplicate.handleBounds = null;
+        duplicate.name = `${layer.name || getLayerName(layer, index)} copy`;
+
+        // Insert directly above the original layer.
+        layers.splice(index + 1, 0, duplicate);
+
+        render();
+        redrawCanvas();
+    }
+
+    /* ----------------------------------------
+       DELETE
+    ---------------------------------------- */
+
+    function deleteLayer(layer) {
+        if (!layer) return;
+
+        const layers = getLayers();
+        const index = layers.indexOf(layer);
+
+        if (index < 0) return;
+
+        if (typeof manager()?.removeLayer !== 'function') {
+            console.error(
+                '[PhotoCook Layers] removeLayer() is unavailable.'
+            );
+            return;
+        }
+
+        manager().removeLayer(layer);
+
+        const remaining = getLayers();
+
+        if (remaining.length) {
+            const next = remaining[
+                Math.min(index, remaining.length - 1)
+            ];
+
+            selectLayer(next);
+        } else {
+            render();
+            redrawCanvas();
+        }
+    }
+
+    /* ----------------------------------------
+       VISIBILITY
+    ---------------------------------------- */
+
+    function toggleVisibility(layer) {
+        if (!layer) return;
+
+        layer.visible = layer.visible === false;
+
+        if (!layer.visible) {
+            layer.isSelected = false;
+            layer.handleBounds = null;
+        }
+
+        render();
+        redrawCanvas();
+    }
+
+    /* ----------------------------------------
+       LOCK
+    ---------------------------------------- */
+
+    function toggleLock(layer) {
+        if (!layer) return;
+
+        layer.locked = !layer.locked;
+
+        render();
+    }
+
+    /* ----------------------------------------
+       REORDER
+    ---------------------------------------- */
+
+    function moveLayer(layer, targetLayer) {
+        const layers = getLayers();
+
+        const from = layers.indexOf(layer);
+        const to = layers.indexOf(targetLayer);
+
+        if (from < 0 || to < 0 || from === to) return;
+
+        layers.splice(from, 1);
+        layers.splice(to, 0, layer);
+
+        render();
+        redrawCanvas();
+    }
+
+    /* ----------------------------------------
+       LAYER ROW
+    ---------------------------------------- */
+
+    function createLayerRow(layer, index) {
+        const row = document.createElement('div');
+
+        row.className = 'pc-layer-row';
+        row.draggable = true;
+        row.dataset.layerIndex = index;
+
+        if (layer.isSelected) row.classList.add('selected');
+        if (layer.visible === false) row.classList.add('hidden-layer');
+        if (layer.locked) row.classList.add('locked-layer');
+
+        // Thumbnail
+        const thumbnail = document.createElement('img');
+
+        thumbnail.className = 'pc-layer-thumbnail';
+        thumbnail.src = getThumbnail(layer);
+        thumbnail.alt = '';
+
+        // Layer details
+        const details = document.createElement('div');
+        details.className = 'pc-layer-details';
+
+        const nameInput = document.createElement('input');
+
+        nameInput.className = 'pc-layer-name';
+        nameInput.type = 'text';
+        nameInput.value = getLayerName(layer, index);
+        nameInput.title = 'Rename layer';
+        nameInput.maxLength = 60;
+
+        nameInput.addEventListener('click', event => {
+            event.stopPropagation();
+        });
+
+        nameInput.addEventListener('keydown', event => {
+            if (event.key === 'Enter') {
+                renameLayer(layer, nameInput);
+                nameInput.blur();
+            }
+        });
+
+        nameInput.addEventListener('blur', () => {
+            if (layer.name !== nameInput.value.trim()) {
+                renameLayer(layer, nameInput);
+            }
+        });
+
+        details.appendChild(nameInput);
+
+        // Layer controls
+        const controls = document.createElement('div');
+        controls.className = 'pc-layer-controls';
+
+        const visibilityButton = createButton(
+            layer.visible === false ? '○' : '●',
+            layer.visible === false ? 'Show layer' : 'Hide layer',
+            () => toggleVisibility(layer)
+        );
+
+        const lockButton = createButton(
+            layer.locked ? '🔒' : '🔓',
+            layer.locked ? 'Unlock layer' : 'Lock layer',
+            () => toggleLock(layer)
+        );
+
+        const deleteButton = createButton(
+            '×',
+            'Delete layer',
+            () => deleteLayer(layer)
+        );
+
+        controls.append(visibilityButton, lockButton, deleteButton);
+        row.append(thumbnail, details, controls);
+
+        // Select
+        row.addEventListener('click', () => {
+            selectLayer(layer);
+        });
+
+        // Drag and drop
+        row.addEventListener('dragstart', event => {
+            draggedLayer = layer;
+
+            row.classList.add('dragging');
+            event.dataTransfer.effectAllowed = 'move';
+        });
+
+        row.addEventListener('dragend', () => {
+            draggedLayer = null;
+
+            row.classList.remove('dragging');
+
+            list.querySelectorAll('.drag-over').forEach(item => {
+                item.classList.remove('drag-over');
+            });
+        });
+
+        row.addEventListener('dragover', event => {
+            event.preventDefault();
+
+            if (draggedLayer && draggedLayer !== layer) {
+                row.classList.add('drag-over');
+            }
+        });
+
+        row.addEventListener('dragleave', () => {
+            row.classList.remove('drag-over');
+        });
+
+        row.addEventListener('drop', event => {
+            event.preventDefault();
+            row.classList.remove('drag-over');
+
+            if (draggedLayer && draggedLayer !== layer) {
+                moveLayer(draggedLayer, layer);
+            }
+        });
+
+        return row;
+    }
+
+    /* ----------------------------------------
+       RENDER
+    ---------------------------------------- */
+
+    function render() {
+        if (!list) return;
+
+        list.replaceChildren();
+
+        const layers = getLayers();
+
+        const count = document.getElementById('pc-layers-count');
+
+        if (count) {
+            count.textContent = String(layers.length);
+        }
+
+        if (!layers.length) {
+            const empty = document.createElement('div');
+
+            empty.className = 'pc-layers-empty';
+            empty.textContent = 'No layers yet';
+
+            list.appendChild(empty);
+            return;
+        }
+
+        // Topmost layer appears first.
+        [...layers].reverse().forEach((layer, reversedIndex) => {
+            const index = layers.length - 1 - reversedIndex;
+
+            list.appendChild(createLayerRow(layer, index));
+        });
+    }
+
+    /* ----------------------------------------
+       ADD IMAGE
+    ---------------------------------------- */
+
+    function addLayer() {
+        const addImageButton = document.getElementById('add-img');
+
+        if (addImageButton) {
+            addImageButton.click();
+        } else {
+            console.warn(
+                '[PhotoCook Layers] Existing Add Image control was not found.'
+            );
+        }
+    }
+
+    /* ----------------------------------------
+       CREATE PANEL
+    ---------------------------------------- */
+
+    function createPanel() {
+        const zoomControls = document.getElementById('canvas-zoom-controls');
+
+        if (!zoomControls) {
+            console.error(
+                '[PhotoCook Layers] #canvas-zoom-controls was not found.'
+            );
+            return;
+        }
+
+        panel = document.createElement('section');
+        panel.id = 'layers-panel';
+        panel.className = 'pc-layers-panel';
+
+        // Header
+        const header = document.createElement('div');
+        header.className = 'pc-layers-header';
+
+        const title = document.createElement('span');
+        title.textContent = 'Layers';
+
+        const count = document.createElement('span');
+        count.className = 'pc-layers-count';
+        count.id = 'pc-layers-count';
+
+        const minimizeButton = createButton(
+            '−',
+            'Close layers panel',
+            () => setOpen(false)
+        );
+
+        minimizeButton.classList.add('pc-layers-minimize');
+        minimizeButton.setAttribute('aria-expanded', 'true');
+
+        header.append(title, count, minimizeButton);
+
+        // Layer list
+        list = document.createElement('div');
+        list.className = 'pc-layers-list';
+
+        // Footer actions
+        const footer = document.createElement('div');
+        footer.className = 'pc-layers-footer';
+
+        footer.append(
+            createButton('+', 'Add image layer', addLayer),
+
+        );
+
+        panel.append(header, list, footer);
+
+        zoomControls.insertAdjacentElement('afterend', panel);
+    }
+
+    function protectCanvasInteractions() {
+        const elements = [
+            panel,
+            document.getElementById('layers-toggle')
+        ].filter(Boolean);
+
+        elements.forEach(element => {
+            [
+                'pointerdown',
+                'mousedown',
+                'touchstart',
+                'pointermove',
+                'touchmove'
+            ].forEach(eventName => {
+                element.addEventListener(eventName, event => {
+                    event.stopPropagation();
+                });
+            });
+        });
+    }
+
+    /* ----------------------------------------
+       INITIALIZATION
+    ---------------------------------------- */
+
+    function init() {
+        if (initialized) return;
+
+        if (!manager()) {
+            console.error(
+                '[PhotoCook Layers] Layer Manager is not loaded.'
+            );
+            return;
+        }
+
+        createPanel();
+
+        if (!panel) return;
+
+        bindToggle();
+        protectCanvasInteractions();
+
+        initialized = true;
+
+        render();
+
+        // Listen for layer changes from other editor modules.
+        document.addEventListener('photocook:layers:refresh', render);
+        document.addEventListener('photocook:layer:added', render);
+        document.addEventListener('photocook:layer:removed', render);
+    }
+
+    return {
+        init,
+        refresh: render,
+        open: () => setOpen(true),
+        close: () => setOpen(false),
+        toggle: togglePanel,
+        selectLayer,
+        duplicateLayer,
+        deleteLayer
+    };
+})();
+
+document.addEventListener('DOMContentLoaded', () => {
+    window.PhotoCookLayers.init();
+});

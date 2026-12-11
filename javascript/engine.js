@@ -93,6 +93,7 @@ window.PhotoCookEngine = (() => {
         if (window.PhotoCookLayerManager) {
             const layers = window.PhotoCookLayerManager.getLayers();
             layers.forEach(layer => {
+                if (!layer || layer.visible === false) return;
                 if (layer.type === 'text') {
                     ctxRef.save();
                     const fontSize = layer.fontSize || 48;
@@ -344,6 +345,7 @@ window.PhotoCookEngine = (() => {
      */
     
     function drawLayer(ctx, layer) {
+        if (!layer || layer.visible === false) return;
         ctx.save();
 
         if (layer.type === 'text') {

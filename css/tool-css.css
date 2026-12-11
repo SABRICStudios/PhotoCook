@@ -3785,3 +3785,281 @@
         font-size: 11px;
     }
 }
+
+
+
+/* PhotoCook — Layers Panel */
+
+.pc-layers-panel {
+    width: 230px;
+    min-width: 210px;
+    max-height: 360px;
+    display: flex;
+    flex-direction: column;
+    background: #191919;
+    border: 1px solid #303030;
+    border-radius: 10px;
+    overflow: hidden;
+    color: #eeeeee;
+    font-family: inherit;
+    z-index: 40;
+}
+
+.pc-layers-header {
+    min-height: 40px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #303030;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.pc-layers-count {
+    color: #888;
+    font-size: 11px;
+}
+
+.pc-layers-list {
+    min-height: 70px;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 6px;
+}
+
+.pc-layer-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 5px 6px;
+    margin-bottom: 4px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.pc-layer-row:hover {
+    background: #252525;
+}
+
+.pc-layer-row.selected {
+    background: #292929;
+    border-color: #777;
+}
+
+.pc-layer-row.dragging {
+    opacity: 0.4;
+}
+
+.pc-layer-row.drag-over {
+    border-color: #ff9b45;
+}
+
+.pc-layer-row.hidden-layer .pc-layer-thumbnail {
+    opacity: 0.35;
+}
+
+.pc-layer-thumbnail {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    object-fit: contain;
+    background: #252525;
+    border-radius: 4px;
+}
+
+.pc-layer-details {
+    flex: 1;
+    min-width: 0;
+}
+
+.pc-layer-name {
+    width: 100%;
+    min-width: 0;
+    padding: 5px 3px;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: #e8e8e8;
+    font: inherit;
+    font-size: 12px;
+    text-overflow: ellipsis;
+}
+
+.pc-layer-name:focus {
+    background: #303030;
+    border-radius: 4px;
+}
+
+.pc-layer-controls {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.pc-layer-action {
+    width: 27px;
+    height: 27px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #bcbcbc;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.pc-layer-action:hover {
+    background: #383838;
+    color: #fff;
+}
+
+.pc-layers-footer {
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 5px 8px;
+    border-top: 1px solid #303030;
+}
+
+.pc-layers-empty {
+    padding: 24px 8px;
+    color: #777;
+    text-align: center;
+    font-size: 12px;
+}
+
+/* Keep the panel usable on narrower screens. */
+@media (max-width: 700px) {
+    .pc-layers-panel {
+        width: 190px;
+        min-width: 180px;
+        max-height: 280px;
+    }
+
+    .pc-layers-list {
+        max-height: 190px;
+    }
+}
+
+
+/* ========================================
+   PhotoCook — Floating Layers Panel
+======================================== */
+
+#canvas-workspace {
+    position: relative;
+}
+
+.pc-layers-panel {
+    display: none;
+    position: absolute;
+
+    /* Float over the canvas */
+    top: 12px;
+    right: 12px;
+
+    width: 280px;
+    max-width: calc(100% - 24px);
+    max-height: calc(100% - 24px);
+
+    flex-direction: column;
+    overflow: hidden;
+
+    background: #202020;
+    border: 1px solid #3a3a3a;
+    border-radius: 10px;
+
+    z-index: 100;
+
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+}
+
+.pc-layers-panel.open {
+    display: flex;
+}
+
+.pc-layers-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+#layers-toggle.active {
+    background: #333;
+    color: #fff;
+}
+
+/* Keep interactions inside the panel */
+.pc-layers-panel,
+.pc-layers-panel * {
+    pointer-events: auto;
+}
+
+/* Layers panel — floating over canvas */
+#canvas-workspace {
+    position: relative;
+}
+
+.pc-layers-panel {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 280px;
+    max-width: calc(100% - 24px);
+    max-height: calc(100% - 24px);
+
+    display: none;
+    flex-direction: column;
+
+    overflow: hidden;
+    z-index: 100;
+
+    background: #202020;
+    border: 1px solid #3a3a3a;
+    border-radius: 10px;
+
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+}
+
+.pc-layers-panel.open {
+    display: flex;
+}
+
+/* Minimized state */
+.pc-layers-panel.minimized {
+    max-height: none;
+}
+
+.pc-layers-panel.minimized .pc-layers-list,
+.pc-layers-panel.minimized .pc-layers-footer {
+    display: none;
+}
+
+/* Header layout */
+.pc-layers-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.pc-layers-minimize {
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.pc-layers-panel,
+.pc-layers-panel * {
+    pointer-events: auto;
+}
+
+#layers-toggle.active {
+    background: #333;
+    color: #fff;
+}

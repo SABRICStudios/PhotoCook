@@ -183,6 +183,8 @@ window.PhotoCookInteraction = (() => {
                 imageLayers.forEach(layer => {
                     if (
                         layer.isSelected &&
+                        layer.visible !== false &&
+                        !layer.locked &&
                         !isExporting &&
                         !bgBrushEditing &&
                         !selectionActive
@@ -545,6 +547,7 @@ window.PhotoCookInteraction = (() => {
 
             if (
                 !layer ||
+                layer.visible === false ||
                 layer.type === 'text' ||
                 !layer.img
             ) {
@@ -622,7 +625,7 @@ window.PhotoCookInteraction = (() => {
         const selectedTextLayers = [...imageLayers]
             .reverse()
             .filter(layer =>
-                layer.type === 'text' && layer.isSelected
+                layer.type === 'text' && layer.isSelected && layer.visible !== false
             );
 
         const deleteLayer = selectedTextLayers.find(layer =>
@@ -676,6 +679,7 @@ window.PhotoCookInteraction = (() => {
 
         const transformLayer = imageLayers.find(layer =>
             layer.isSelected &&
+            !layer.locked &&
             layer.type !== 'text' &&
             layer.img
         );
@@ -732,6 +736,8 @@ window.PhotoCookInteraction = (() => {
         // Existing layer move handle.
         const handleLayer = imageLayers.find(layer =>
             layer.isSelected &&
+            layer.visible !== false &&
+            !layer.locked &&
             layer.handleBounds &&
             Math.hypot(
                 pos.x - layer.handleBounds.x,
@@ -752,6 +758,7 @@ window.PhotoCookInteraction = (() => {
 
         for (let i = imageLayers.length - 1; i >= 0; i--) {
             const layer = imageLayers[i];
+            if (!layer || layer.visible === false) continue;
 
             if (isPointInsideLayer(pos, layer)) {
                 clickedLayer = layer;
@@ -764,6 +771,15 @@ window.PhotoCookInteraction = (() => {
                 imageLayers.forEach(layer => {
                     layer.isSelected = layer === clickedLayer;
                 });
+            }
+
+            if (clickedLayer.locked) {
+                isDraggingLayer = false;
+                isDraggingHandle = false;
+                activeLayerForHandle = null;
+
+                redrawCanvas();
+                return;
             }
 
             isDraggingLayer = true;
@@ -840,6 +856,10 @@ window.PhotoCookInteraction = (() => {
 
         // Active image transformation.
         if (activeTransformType && activeTransformLayer) {
+            if (activeTransformLayer.locked) {
+                handleEnd(e);
+                return;
+            }
             if (activeTransformType === 'resize') window.PhotoCookResize.update(pos);
             else if (activeTransformType === 'rotate') window.PhotoCookRotate.update(pos);
 
@@ -864,7 +884,7 @@ window.PhotoCookInteraction = (() => {
 
         } else if (isDraggingLayer) {
             window.PhotoCookLayerManager.getLayers().forEach(layer => {
-                if (layer.isSelected) {
+                if (layer.isSelected && !layer.locked) {
                     layer.x += dx;
                     layer.y += dy;
 

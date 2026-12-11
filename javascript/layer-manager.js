@@ -56,6 +56,12 @@ window.PhotoCookLayerManager = (() => {
         return imageLayers;
     }
 
+    function notifyLayersChanged() {
+        document.dispatchEvent(
+            new CustomEvent('photocook:layers:refresh')
+        );
+    }
+
     function addLayer(sourceImage, canvasWidth, canvasHeight) {
         if (!sourceImage) return null;
 
@@ -125,6 +131,8 @@ window.PhotoCookLayerManager = (() => {
         };
 
         imageLayers.push(newLayer);
+        notifyLayersChanged();
+
         return newLayer;
     }
 
@@ -230,6 +238,8 @@ window.PhotoCookLayerManager = (() => {
         textConfig.isSelected = true;
 
         imageLayers.push(textConfig);
+        notifyLayersChanged();
+
         return textConfig;
     }
 
@@ -241,6 +251,8 @@ window.PhotoCookLayerManager = (() => {
         invalidateProcessors(targetLayer);
 
         imageLayers.splice(index, 1);
+        notifyLayersChanged();
+
         return true;
     }
 
@@ -288,6 +300,7 @@ window.PhotoCookLayerManager = (() => {
         });
 
         imageLayers = [];
+        notifyLayersChanged();
     }
 
     return {

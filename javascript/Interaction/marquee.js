@@ -74,7 +74,9 @@ window.PhotoCookMarquee = (() => {
             #zoom-in,
             #zoom-out,
             #zoom-fit,
-            #pan-toggle
+            #pan-toggle,
+            .pc-layers-panel,
+            #layers-toggle
         `));
     }
 
@@ -221,6 +223,15 @@ window.PhotoCookMarquee = (() => {
 
     function handleStart(e) {
         if (!canvasElement) return;
+
+        const initialTarget = e.target;
+
+        if (
+            initialTarget instanceof Element &&
+            initialTarget.closest('.pc-layers-panel, #layers-toggle')
+        ) {
+            return;
+        }
 
         if (isSelectionActive() ||
             window.PhotoCookToolState?.isToolOpen() ||
