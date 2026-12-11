@@ -6,6 +6,8 @@ window.PhotoCookInteraction = (() => {
     let canvasElement = null;
     let canvasViewport = null;
     let canvasWorkspace = null;
+    let guideOverlayCanvas = null;
+    let guideOverlayCtx = null;
 
     let isDraggingHandle = false;
     let isDraggingLayer = false;
@@ -462,15 +464,6 @@ window.PhotoCookInteraction = (() => {
         return bgBrushEditing;
     }
 
-    if (activeTransformType === 'resize') {
-        window.PhotoCookResize.end();
-    } else if (activeTransformType === 'rotate') {
-        window.PhotoCookRotate.end();
-    }
-
-    activeTransformType = null;
-    activeTransformLayer = null;
-
     function isPanEnabled() {
         return panEnabled;
     }
@@ -500,7 +493,7 @@ window.PhotoCookInteraction = (() => {
         if (!target || !(target instanceof Element)) return false;
 
         return Boolean(target.closest(
-            'header, #toolbar, #text-sub-toolbar, #adjust-sub-toolbar, #bg-sub-toolbar, #selection-sub-toolbar'
+            'header, #toolbar, #text-sub-toolbar, #adjust-sub-toolbar, #bg-sub-toolbar, #selection-sub-toolbar, #resize-sub-toolbar, #rotate-sub-toolbar'
         ));
     }
 
@@ -544,26 +537,6 @@ window.PhotoCookInteraction = (() => {
             Math.abs(localX) <= layer.width / 2 &&
             Math.abs(localY) <= layer.height / 2
         );
-    }
-
-    function findImageLayerAtPosition(pos, layers) {
-        for (let i = layers.length - 1; i >= 0; i--) {
-            const layer = layers[i];
-
-            if (
-                !layer ||
-                layer.type === 'text' ||
-                !layer.img
-            ) {
-                continue;
-            }
-
-            if (isPointInsideLayer(pos, layer)) {
-                return layer;
-            }
-        }
-
-        return null;
     }
 
     function findImageLayerAtPosition(pos, layers) {
@@ -867,11 +840,10 @@ window.PhotoCookInteraction = (() => {
 
         // Active image transformation.
         if (activeTransformType && activeTransformLayer) {
-            if (activeTransformType === 'resize') {
-                window.PhotoCookResize.update(pos);
-            } else if (activeTransformType === 'rotate') {
-                window.PhotoCookRotate.update(pos);
-            }
+            if (activeTransformType === 'resize') window.PhotoCookResize.update(pos);
+            else if (activeTransformType === 'rotate') window.PhotoCookRotate.update(pos);
+
+            window.PhotoCookTransformUI?.sync(activeTransformLayer);
 
             redrawCanvas();
             return;
@@ -921,11 +893,16 @@ window.PhotoCookInteraction = (() => {
             }
         }
 
-        // End the active transform immediately on release.
+        // End the active image transformation.
         if (activeTransformType === 'resize') {
             window.PhotoCookResize?.end();
         } else if (activeTransformType === 'rotate') {
             window.PhotoCookRotate?.end();
+        }
+
+        // Synchronize the Resize/Rotate panel before clearing the layer.
+        if (activeTransformLayer) {
+            window.PhotoCookTransformUI?.sync(activeTransformLayer);
         }
 
         activeTransformType = null;
@@ -935,12 +912,10 @@ window.PhotoCookInteraction = (() => {
         isDraggingLayer = false;
         activeLayerForHandle = null;
 
-        const guides = window.PhotoCookAutoAlign?.getGuides?.();
-
         window.PhotoCookAutoAlign?.reset?.();
 
-            redrawCanvas();
-            drawSmartGuides();
+        redrawCanvas();
+        drawSmartGuides();
     }
 
     function handleDoubleClick(e) {

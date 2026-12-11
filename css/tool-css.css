@@ -3678,3 +3678,110 @@
         animation: none !important;
     }
 }
+
+
+
+/* PhotoCook — Image Resize & Rotate Panels */
+
+.transform-tb-panel {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 14px 16px;
+    background: #17161b;
+    border-top: 1px solid #34343d;
+    color: #eeeef2;
+    z-index: 1100;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    font-family: inherit;
+}
+
+.transform-tb-header,
+.transform-tb-fields,
+.transform-tb-rotation,
+.transform-tb-presets {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.transform-tb-header {
+    justify-content: space-between;
+}
+
+.transform-tb-panel button {
+    min-height: 36px;
+    padding: 7px 12px;
+    border: 1px solid #3b3a42;
+    border-radius: 7px;
+    background: #292830;
+    color: #eeeef2;
+    cursor: pointer;
+}
+
+.transform-tb-panel button.active {
+    border-color: #aaaab5;
+    background: #3a3942;
+}
+
+.transform-tb-fields label {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    color: #aaa9b3;
+}
+
+.transform-tb-panel input[type="number"] {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    height: 38px;
+    padding: 0 9px;
+    border: 1px solid #3b3a42;
+    border-radius: 7px;
+    background: #24232a;
+    color: #fff;
+    font: inherit;
+}
+
+.transform-tb-lock {
+    align-self: flex-end;
+    white-space: nowrap;
+}
+
+.transform-tb-rotation input[type="range"] {
+    flex: 1;
+    min-width: 0;
+}
+
+.transform-tb-rotation input[type="number"] {
+    width: 76px;
+}
+
+.transform-tb-presets {
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 480px) {
+    .transform-tb-panel {
+        padding: 12px;
+        gap: 12px;
+    }
+
+    .transform-tb-fields {
+        gap: 8px;
+    }
+
+    .transform-tb-lock {
+        padding: 6px;
+        font-size: 11px;
+    }
+}

@@ -59,6 +59,7 @@ window.PhotoCookLayerManager = (() => {
     function addLayer(sourceImage, canvasWidth, canvasHeight) {
         if (!sourceImage) return null;
 
+        
         const originalSize = getImageSize(sourceImage);
         if (!originalSize.width || !originalSize.height) return null;
 
