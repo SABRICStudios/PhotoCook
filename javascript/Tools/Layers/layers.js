@@ -347,26 +347,158 @@ window.PhotoCookLayers = (() => {
         layer.locked = !layer.locked;
 
         render();
+        redrawCanvas();
     }
 
     /* ----------------------------------------
        REORDER
     ---------------------------------------- */
 
-    function moveLayer(layer, targetLayer) {
+
+    function moveLayerToPosition(layer, targetLayer, placeBelow) {
         const layers = getLayers();
 
         const from = layers.indexOf(layer);
-        const to = layers.indexOf(targetLayer);
+        const targetIndex = layers.indexOf(targetLayer);
 
-        if (from < 0 || to < 0 || from === to) return;
+        if (
+            from < 0 ||
+            targetIndex < 0 ||
+            from === targetIndex
+        ) return;
 
         layers.splice(from, 1);
-        layers.splice(to, 0, layer);
+
+        const newTargetIndex = layers.indexOf(targetLayer);
+
+        // Array is bottom-to-top; panel is top-to-bottom.
+        const insertIndex = placeBelow
+            ? newTargetIndex
+            : newTargetIndex + 1;
+
+        layers.splice(insertIndex, 0, layer);
 
         render();
         redrawCanvas();
     }
+
+let dragState = null;
+
+
+    function clearDragIndicators() {
+        if (!list) return;
+
+        list.querySelectorAll(
+            '.dragging, .drag-over-top, .drag-over-bottom'
+        ).forEach(row => {
+            row.classList.remove(
+                'dragging',
+                'drag-over-top',
+                'drag-over-bottom'
+            );
+        });
+    }
+
+    function handleDragMove(event) {
+        if (!dragState || event.pointerId !== dragState.pointerId) {
+            return;
+        }
+
+        const dx = event.clientX - dragState.startX;
+        const dy = event.clientY - dragState.startY;
+
+        if (!dragState.started && Math.hypot(dx, dy) < 6) {
+            return;
+        }
+
+        dragState.started = true;
+        event.preventDefault();
+
+        dragState.row.classList.add('dragging');
+
+        clearDragIndicatorsExceptSource();
+
+        const element = document.elementFromPoint(
+            event.clientX,
+            event.clientY
+        );
+
+        const targetRow = element?.closest('.pc-layer-row');
+
+        if (!targetRow || !list.contains(targetRow)) {
+            dragState.target = null;
+            return;
+        }
+
+        const targetLayer = targetRow._photoCookLayer;
+
+        if (!targetLayer || targetLayer === dragState.layer) {
+            dragState.target = null;
+            return;
+        }
+
+        const rect = targetRow.getBoundingClientRect();
+
+        const placeBelow =
+            event.clientY > rect.top + rect.height / 2;
+
+        dragState.target = targetLayer;
+        dragState.placeBelow = placeBelow;
+
+        targetRow.classList.toggle('drag-over-top', !placeBelow);
+        targetRow.classList.toggle('drag-over-bottom', placeBelow);
+    }
+
+    function clearDragIndicatorsExceptSource() {
+        list.querySelectorAll(
+            '.drag-over-top, .drag-over-bottom'
+        ).forEach(row => {
+            row.classList.remove(
+                'drag-over-top',
+                'drag-over-bottom'
+            );
+        });
+    }
+
+    function handleDragEnd(event) {
+        if (!dragState || event.pointerId !== dragState.pointerId) {
+            return;
+        }
+
+        const state = dragState;
+        dragState = null;
+
+        clearDragIndicators();
+
+        if (!state.started || !state.target) return;
+
+        moveLayerToPosition(
+            state.layer,
+            state.target,
+            state.placeBelow
+        );
+    }
+
+    function handleDragCancel() {
+        if (!dragState) return;
+
+        dragState = null;
+        clearDragIndicators();
+    }
+
+    function bindDragEvents() {
+        if (!list) return;
+
+        window.addEventListener('pointermove', handleDragMove, {
+            passive: false,
+            capture: true
+        });
+
+        window.addEventListener('pointerup', handleDragEnd, true);
+
+        window.addEventListener('pointercancel', handleDragCancel, true);
+    }
+
 
     /* ----------------------------------------
        LAYER ROW
@@ -376,12 +508,57 @@ window.PhotoCookLayers = (() => {
         const row = document.createElement('div');
 
         row.className = 'pc-layer-row';
-        row.draggable = true;
         row.dataset.layerIndex = index;
+
+        // Keep a direct reference to the layer.
+        // This avoids relying on indexes that can change after reordering.
+        row._photoCookLayer = layer;
 
         if (layer.isSelected) row.classList.add('selected');
         if (layer.visible === false) row.classList.add('hidden-layer');
         if (layer.locked) row.classList.add('locked-layer');
+
+        // Drag handle
+        const dragHandle = document.createElement('span');
+
+        dragHandle.className = 'pc-layer-drag-handle';
+        dragHandle.textContent = '⠿';
+        dragHandle.title = 'Drag to reorder';
+        dragHandle.setAttribute('aria-label', 'Drag to reorder');
+        dragHandle.style.touchAction = 'none';
+        dragHandle.style.userSelect = 'none';
+
+        // Start pointer-based dragging.
+        dragHandle.addEventListener('pointerdown', event => {
+            if (event.pointerType === 'mouse' && event.button !== 0) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            if (dragState) {
+                clearDragIndicators();
+                dragState = null;
+            }
+
+            dragState = {
+                pointerId: event.pointerId,
+                startX: event.clientX,
+                startY: event.clientY,
+                row,
+                layer,
+                target: null,
+                placeBelow: false,
+                started: false
+            };
+        });
+
+        // Clicking the handle must not select the layer.
+        dragHandle.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+        });
 
         // Thumbnail
         const thumbnail = document.createElement('img');
@@ -443,56 +620,28 @@ window.PhotoCookLayers = (() => {
             () => deleteLayer(layer)
         );
 
-        controls.append(visibilityButton, lockButton, deleteButton);
-        row.append(thumbnail, details, controls);
+        controls.append(
+            visibilityButton,
+            lockButton,
+            deleteButton
+        );
 
-        // Select
+        row.append(
+            dragHandle,
+            thumbnail,
+            details,
+            controls
+        );
+
+        // Select layer when clicking anywhere except the drag handle
+        // or the existing controls.
         row.addEventListener('click', () => {
             selectLayer(layer);
         });
 
-        // Drag and drop
-        row.addEventListener('dragstart', event => {
-            draggedLayer = layer;
-
-            row.classList.add('dragging');
-            event.dataTransfer.effectAllowed = 'move';
-        });
-
-        row.addEventListener('dragend', () => {
-            draggedLayer = null;
-
-            row.classList.remove('dragging');
-
-            list.querySelectorAll('.drag-over').forEach(item => {
-                item.classList.remove('drag-over');
-            });
-        });
-
-        row.addEventListener('dragover', event => {
-            event.preventDefault();
-
-            if (draggedLayer && draggedLayer !== layer) {
-                row.classList.add('drag-over');
-            }
-        });
-
-        row.addEventListener('dragleave', () => {
-            row.classList.remove('drag-over');
-        });
-
-        row.addEventListener('drop', event => {
-            event.preventDefault();
-            row.classList.remove('drag-over');
-
-            if (draggedLayer && draggedLayer !== layer) {
-                moveLayer(draggedLayer, layer);
-            }
-        });
-
         return row;
     }
-
+    
     /* ----------------------------------------
        RENDER
     ---------------------------------------- */
@@ -643,6 +792,7 @@ window.PhotoCookLayers = (() => {
 
         bindToggle();
         protectCanvasInteractions();
+        bindDragEvents();
 
         initialized = true;
 
