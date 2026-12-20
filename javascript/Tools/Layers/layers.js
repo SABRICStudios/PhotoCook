@@ -69,7 +69,21 @@ window.PhotoCookLayers = (() => {
         ctx.fillRect(0, 0, 64, 64);
 
         try {
-            if (layer.type === 'text') {
+            if (layer.isCanvas) {
+                ctx.fillStyle = layer.background || '#ffffff';
+                ctx.fillRect(5, 5, 54, 54);
+
+                ctx.strokeStyle = '#555555';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(5, 5, 54, 54);
+
+                ctx.fillStyle = '#777777';
+                ctx.font = 'bold 10px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('CANVAS', 32, 32);
+
+            } else if (layer.type === 'text') {
                 ctx.fillStyle = '#ffffff';
                 ctx.font = 'bold 10px Arial';
                 ctx.textAlign = 'center';
@@ -124,6 +138,11 @@ window.PhotoCookLayers = (() => {
 
     function setOpen(open) {
         if (!panel) return;
+
+        // Keep Canvas Studio and Layers mutually exclusive.
+        if (open) {
+            window.PhotoCookCanvas?.close?.();
+        }
 
         const toggle = document.getElementById('layers-toggle');
 
@@ -259,7 +278,7 @@ window.PhotoCookLayers = (() => {
     }
 
     function duplicateLayer(layer) {
-        if (!layer) return;
+        if (!layer || layer.isCanvas) return;
 
         const layers = getLayers();
         const index = layers.indexOf(layer);
@@ -289,7 +308,7 @@ window.PhotoCookLayers = (() => {
     ---------------------------------------- */
 
     function deleteLayer(layer) {
-        if (!layer) return;
+        if (!layer || layer.isCanvas) return;
 
         const layers = getLayers();
         const index = layers.indexOf(layer);
@@ -324,7 +343,7 @@ window.PhotoCookLayers = (() => {
     ---------------------------------------- */
 
     function toggleVisibility(layer) {
-        if (!layer) return;
+        if (!layer || layer.isCanvas) return;
 
         layer.visible = layer.visible === false;
 
@@ -358,25 +377,33 @@ window.PhotoCookLayers = (() => {
     function moveLayerToPosition(layer, targetLayer, placeBelow) {
         const layers = getLayers();
 
+        const canvasIndex = layers.findIndex(item => item.isCanvas);
+
+        if (canvasIndex > 0) {
+            const [canvasLayer] = layers.splice(canvasIndex, 1);
+            layers.unshift(canvasLayer);
+        }
+
+        if (!layer || !targetLayer) return;
+        if (layer.isCanvas || targetLayer.isCanvas) return;
+
         const from = layers.indexOf(layer);
         const targetIndex = layers.indexOf(targetLayer);
 
-        if (
-            from < 0 ||
-            targetIndex < 0 ||
-            from === targetIndex
-        ) return;
+        if (from < 0 || targetIndex < 0 || from === targetIndex) {
+            return;
+        }
 
         layers.splice(from, 1);
 
         const newTargetIndex = layers.indexOf(targetLayer);
 
-        // Array is bottom-to-top; panel is top-to-bottom.
         const insertIndex = placeBelow
             ? newTargetIndex
             : newTargetIndex + 1;
 
-        layers.splice(insertIndex, 0, layer);
+        // Never allow insertion below the Canvas.
+        layers.splice(Math.max(1, insertIndex), 0, layer);
 
         render();
         redrawCanvas();
@@ -509,6 +536,9 @@ let dragState = null;
 
         row.className = 'pc-layer-row';
         row.dataset.layerIndex = index;
+        if (layer.isCanvas) {
+            row.classList.add('pc-canvas-layer');
+        }
 
         // Keep a direct reference to the layer.
         // This avoids relying on indexes that can change after reordering.
@@ -528,6 +558,11 @@ let dragState = null;
         dragHandle.style.touchAction = 'none';
         dragHandle.style.userSelect = 'none';
 
+        if (layer.isCanvas) {
+            dragHandle.style.visibility = 'hidden';
+            dragHandle.style.pointerEvents = 'none';
+        }
+
         // Start pointer-based dragging.
         dragHandle.addEventListener('pointerdown', event => {
             if (event.pointerType === 'mouse' && event.button !== 0) {
@@ -541,6 +576,8 @@ let dragState = null;
                 clearDragIndicators();
                 dragState = null;
             }
+
+            if (layer.isCanvas) return;
 
             dragState = {
                 pointerId: event.pointerId,
@@ -576,8 +613,13 @@ let dragState = null;
         nameInput.className = 'pc-layer-name';
         nameInput.type = 'text';
         nameInput.value = getLayerName(layer, index);
-        nameInput.title = 'Rename layer';
+        nameInput.title = layer.isCanvas ? 'Canvas layer' : 'Rename layer';
         nameInput.maxLength = 60;
+
+        if (layer.isCanvas) {
+            nameInput.readOnly = true;
+            nameInput.classList.add('pc-canvas-layer-name');
+        }
 
         nameInput.addEventListener('click', event => {
             event.stopPropagation();
@@ -598,7 +640,7 @@ let dragState = null;
 
         details.appendChild(nameInput);
 
-        // Layer controls
+    // Layer controls
         const controls = document.createElement('div');
         controls.className = 'pc-layer-controls';
 
@@ -608,23 +650,23 @@ let dragState = null;
             () => toggleVisibility(layer)
         );
 
-        const lockButton = createButton(
-            layer.locked ? '🔒' : '🔓',
-            layer.locked ? 'Unlock layer' : 'Lock layer',
-            () => toggleLock(layer)
-        );
+        controls.appendChild(visibilityButton);
 
-        const deleteButton = createButton(
-            '×',
-            'Delete layer',
-            () => deleteLayer(layer)
-        );
+        if (!layer.isCanvas) {
+            const lockButton = createButton(
+                layer.locked ? '🔒' : '🔓',
+                layer.locked ? 'Unlock layer' : 'Lock layer',
+                () => toggleLock(layer)
+            );
 
-        controls.append(
-            visibilityButton,
-            lockButton,
-            deleteButton
-        );
+            const deleteButton = createButton(
+                '×',
+                'Delete layer',
+                () => deleteLayer(layer)
+            );
+
+            controls.append(lockButton, deleteButton);
+        }
 
         row.append(
             dragHandle,

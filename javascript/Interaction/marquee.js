@@ -38,6 +38,14 @@ window.PhotoCookMarquee = (() => {
         );
     }
 
+    function isCanvasStudioOpen() {
+        const panelEl = document.getElementById('pc-canvas-panel');
+        return Boolean(
+            window.PhotoCookCanvas?.isOpen?.() ||
+            panelEl?.classList.contains('open')
+        );
+    }
+
     function createSelectionBoxElement() {
         if (selectionBoxEl) return;
         selectionBoxEl = document.createElement('div');
@@ -76,7 +84,9 @@ window.PhotoCookMarquee = (() => {
             #zoom-fit,
             #pan-toggle,
             .pc-layers-panel,
-            #layers-toggle
+            #layers-toggle,
+            #pc-canvas-panel,
+            #canvas-toggle
         `));
     }
 
@@ -234,9 +244,13 @@ window.PhotoCookMarquee = (() => {
         }
 
         if (isSelectionActive() ||
+            isCanvasStudioOpen() ||
             window.PhotoCookToolState?.isToolOpen() ||
             window.PhotoCookInteraction?.isPanEnabled?.() ||
-            window.PhotoCookBGRemover?.isOpen?.()) return;
+            window.PhotoCookBGRemover?.isOpen?.()) {
+            cancelMarquee();
+            return;
+        }
 
         const coords = getClientCoords(e);
         const target = document.elementFromPoint(coords.clientX, coords.clientY) || e.target;
@@ -318,6 +332,7 @@ window.PhotoCookMarquee = (() => {
     function handleMove(e) {
         if (
             isSelectionActive() ||
+            isCanvasStudioOpen() ||
             window.PhotoCookBGRemover?.isOpen?.() ||
             window.PhotoCookInteraction?.isPanEnabled?.()
         ) {
@@ -339,6 +354,7 @@ window.PhotoCookMarquee = (() => {
     function handleEnd(e) {
         if (
             isSelectionActive() ||
+            isCanvasStudioOpen() ||
             window.PhotoCookBGRemover?.isOpen?.() ||
             window.PhotoCookInteraction?.isPanEnabled?.()
         ) {

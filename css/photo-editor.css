@@ -290,6 +290,12 @@ header {
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
 }
 
+#canvas-zoom-controls button svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.8;
+}
+
 #canvas-zoom-controls button {
     min-width: 34px;
     height: 34px;

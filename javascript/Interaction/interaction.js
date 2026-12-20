@@ -12,6 +12,7 @@ window.PhotoCookInteraction = (() => {
     let isDraggingHandle = false;
     let isDraggingLayer = false;
     let bgBrushEditing = false;
+    let activeSectionImageLayer = null;
     let zoomLevel = 1;
     let activeTransformType = null;
     let activeTransformLayer = null;
@@ -188,8 +189,36 @@ window.PhotoCookInteraction = (() => {
                         !isExporting &&
                         !bgBrushEditing &&
                         !selectionActive
+
                     ) {
+                        if (layer.isSectionImage) {
+                            const sectionRect = getSectionRectForLayer(layer);
+
+                            layer.handleBounds = null;
+                            layer.resizeBounds = null;
+                            layer.rotateBounds = null;
+
+                            if (sectionRect) {
+                                targetCtx.save();
+
+                                targetCtx.strokeStyle = '#2563eb';
+                                targetCtx.lineWidth = 8;
+
+                                targetCtx.strokeRect(
+                                    sectionRect.x,
+                                    sectionRect.y,
+                                    sectionRect.width,
+                                    sectionRect.height
+                                );
+
+                                targetCtx.restore();
+                            }
+
+                            return;
+                        }
+
                         const handleRadius = 50;
+
 
                         let handleX;
                         let handleY;
@@ -270,19 +299,12 @@ window.PhotoCookInteraction = (() => {
                             layer.resizeBounds = null;
                             layer.rotateBounds = null;
                         }
-
-                        layer.handleBounds = {
-                            x: handleX,
-                            y: handleY,
-                            radius: handleRadius
-                        };
-
-                        layer.handleBounds = {
-                            x: handleX,
-                            y: handleY,
-                            radius: handleRadius
-                        };
-
+                            layer.handleBounds = {
+                                x: handleX,
+                                y: handleY,
+                                radius: handleRadius
+                            };
+                            
                         targetCtx.save();
                         targetCtx.shadowColor = 'rgba(0, 0, 0, 0.25)';
                         targetCtx.shadowBlur = 20;
@@ -541,6 +563,142 @@ window.PhotoCookInteraction = (() => {
         );
     }
 
+
+    function getPresetSectionRects() {
+        const layers = window.PhotoCookLayerManager?.getLayers?.() || [];
+        const canvasLayer = layers.find(layer => layer.isCanvas);
+
+        const config = canvasLayer?.backgroundConfig;
+
+        if (
+            !canvasElement ||
+            config?.type !== 'preset-divided'
+        ) {
+            return [];
+        }
+
+        const layouts = {
+            '2-vertical': [2, 1],
+            '3-vertical': [3, 1],
+            '4-grid': [2, 2],
+            '3-horizontal': [1, 3],
+            '6-grid': [3, 2],
+            '9-grid': [3, 3]
+        };
+
+        const [columns, rows] = layouts[config.layout] || [2, 1];
+
+        const cellWidth = canvasElement.width / columns;
+        const cellHeight = canvasElement.height / rows;
+
+        const borderWidth = Math.max(
+            0,
+            Math.min(100, Number(config.borderWidth) || 0)
+        );
+
+        const inset = borderWidth / 2;
+
+        return (config.sections || []).map((section, index) => {
+            const column = index % columns;
+            const row = Math.floor(index / columns);
+
+            return {
+                id: section.id,
+                x: column * cellWidth + inset,
+                y: row * cellHeight + inset,
+                width: Math.max(0, cellWidth - borderWidth),
+                height: Math.max(0, cellHeight - borderWidth)
+            };
+        });
+    }
+
+    function getSectionRectForLayer(layer) {
+        if (!layer?.isSectionImage) return null;
+
+        return getPresetSectionRects().find(
+            rect => String(rect.id) === String(layer.sectionId)
+        ) || null;
+    }
+
+    function findSectionAtPosition(pos) {
+        return getPresetSectionRects().find(rect =>
+            pos.x >= rect.x &&
+            pos.x <= rect.x + rect.width &&
+            pos.y >= rect.y &&
+            pos.y <= rect.y + rect.height
+        ) || null;
+    }
+
+    function clampSectionImagePosition(layer, rect) {
+        if (!layer || !rect) return;
+
+        const minX = rect.x + rect.width - layer.width;
+        const maxX = rect.x;
+        const minY = rect.y + rect.height - layer.height;
+        const maxY = rect.y;
+
+        if (layer.width <= rect.width) {
+            layer.x = Math.max(
+                rect.x,
+                Math.min(layer.x, rect.x + rect.width - layer.width)
+            );
+        } else {
+            layer.x = Math.max(minX, Math.min(layer.x, maxX));
+        }
+
+        if (layer.height <= rect.height) {
+            layer.y = Math.max(
+                rect.y,
+                Math.min(layer.y, rect.y + rect.height - layer.height)
+            );
+        } else {
+            layer.y = Math.max(minY, Math.min(layer.y, maxY));
+        }
+    }
+
+    function fitSectionImageToRect(layer, rect) {
+        if (!layer?.img || !rect) return;
+
+        const imageWidth =
+            layer.workingWidth ||
+            layer.img.naturalWidth ||
+            layer.img.width;
+
+        const imageHeight =
+            layer.workingHeight ||
+            layer.img.naturalHeight ||
+            layer.img.height;
+
+        if (!imageWidth || !imageHeight) return;
+
+        const fit = layer.sectionFit === 'contain' ? 'contain' : 'cover';
+
+        const scaleX = rect.width / imageWidth;
+        const scaleY = rect.height / imageHeight;
+
+        const baseScale = fit === 'contain'
+            ? Math.min(scaleX, scaleY)
+            : Math.max(scaleX, scaleY);
+
+        const zoom = Math.max(
+            0.2,
+            Math.min(5, Number(layer.sectionZoom) || 1)
+        );
+
+        layer.width = imageWidth * baseScale * zoom;
+        layer.height = imageHeight * baseScale * zoom;
+
+        layer.x = rect.x + (rect.width - layer.width) / 2;
+        layer.y = rect.y + (rect.height - layer.height) / 2;
+
+        clampSectionImagePosition(layer, rect);
+
+        layer.handleBounds = null;
+        layer.resizeBounds = null;
+        layer.rotateBounds = null;
+    }
+
+
     function findImageLayerAtPosition(pos, layers) {
         for (let i = layers.length - 1; i >= 0; i--) {
             const layer = layers[i];
@@ -554,6 +712,24 @@ window.PhotoCookInteraction = (() => {
                 continue;
             }
 
+            // Preset Divide section-image selection.
+            if (layer.isSectionImage) {
+                const sectionRect = getSectionRectForLayer(layer);
+
+                if (
+                    sectionRect &&
+                    pos.x >= sectionRect.x &&
+                    pos.x <= sectionRect.x + sectionRect.width &&
+                    pos.y >= sectionRect.y &&
+                    pos.y <= sectionRect.y + sectionRect.height
+                ) {
+                    return layer;
+                }
+
+                continue;
+            }
+
+            // Normal image-layer selection.
             if (
                 pos.x >= layer.x &&
                 pos.x <= layer.x + layer.width &&
@@ -603,6 +779,7 @@ window.PhotoCookInteraction = (() => {
 
     function handleStart(e) {
         if (panEnabled || bgBrushEditing) return;
+
         if (!canvasElement || !window.PhotoCookLayerManager) return;
 
         const coords = getClientCoords(e);
@@ -672,12 +849,109 @@ window.PhotoCookInteraction = (() => {
         }
 
         // Selection Tool takes priority over layer movement.
+
         if (isSelectionActive()) {
             handleSelectionStart(e, pos, imageLayers);
             return;
         }
 
+
+        // Prioritize text layers over section images.
+        let clickedSectionImage = null;
+
+        // First check text layers, from top to bottom.
+        let clickedTextLayer = null;
+
+        for (let i = imageLayers.length - 1; i >= 0; i--) {
+            const layer = imageLayers[i];
+
+            if (
+                !layer ||
+                layer.type !== 'text' ||
+                layer.visible === false
+            ) {
+                continue;
+            }
+
+            if (isPointInsideLayer(pos, layer)) {
+                clickedTextLayer = layer;
+                break;
+            }
+        }
+
+
+        if (clickedTextLayer) {
+            imageLayers.forEach(layer => {
+                layer.isSelected = layer === clickedTextLayer;
+                layer.handleBounds = null;
+            });
+
+            document.dispatchEvent(
+                new CustomEvent('photocook:layers:refresh')
+            );
+
+            if (clickedTextLayer.locked) {
+                redrawCanvas();
+                return;
+            }
+
+            isDraggingLayer = true;
+            dragStartX = pos.x;
+            dragStartY = pos.y;
+
+            redrawCanvas();
+            return;
+        }
+
+
+        clickedSectionImage = [...imageLayers].reverse().find(layer => {
+            if (
+                !layer ||
+                !layer.isSectionImage ||
+                !layer.img ||
+                layer.visible === false
+            ) {
+                return false;
+            }
+
+            const rect = getSectionRectForLayer(layer);
+
+            return Boolean(
+                rect &&
+                pos.x >= rect.x &&
+                pos.x <= rect.x + rect.width &&
+                pos.y >= rect.y &&
+                pos.y <= rect.y + rect.height
+            );
+        });
+
+        if (clickedSectionImage) {
+            imageLayers.forEach(layer => {
+                layer.isSelected = layer === clickedSectionImage;
+                layer.handleBounds = null;
+            });
+
+            document.dispatchEvent(
+                new CustomEvent('photocook:layers:refresh')
+            );
+
+            if (clickedSectionImage.locked) {
+                redrawCanvas();
+                return;
+            }
+
+            activeSectionImageLayer = clickedSectionImage;
+            isDraggingLayer = true;
+            dragStartX = pos.x;
+            dragStartY = pos.y;
+
+            redrawCanvas();
+            return;
+        }
+
+
         const transformLayer = imageLayers.find(layer =>
+
             layer.isSelected &&
             !layer.locked &&
             layer.type !== 'text' &&
@@ -754,15 +1028,45 @@ window.PhotoCookInteraction = (() => {
         }
 
         // Existing layer selection and dragging.
-        let clickedLayer = null;
+// Existing layer selection and dragging.
+// Give text layers priority over images.
+let clickedLayer = null;
 
-        for (let i = imageLayers.length - 1; i >= 0; i--) {
-            const layer = imageLayers[i];
-            if (!layer || layer.visible === false) continue;
+// First check text layers.
+for (let i = imageLayers.length - 1; i >= 0; i--) {
+    const layer = imageLayers[i];
 
-            if (isPointInsideLayer(pos, layer)) {
-                clickedLayer = layer;
-                break;
+    if (
+        !layer ||
+        layer.visible === false ||
+        layer.type !== 'text'
+    ) {
+        continue;
+    }
+
+    if (isPointInsideLayer(pos, layer)) {
+        clickedLayer = layer;
+        break;
+    }
+}
+
+        // If no text layer was clicked, check other layers.
+        if (!clickedLayer) {
+            for (let i = imageLayers.length - 1; i >= 0; i--) {
+                const layer = imageLayers[i];
+
+                if (
+                    !layer ||
+                    layer.visible === false ||
+                    layer.type === 'text'
+                ) {
+                    continue;
+                }
+
+                if (isPointInsideLayer(pos, layer)) {
+                    clickedLayer = layer;
+                    break;
+                }
             }
         }
 
@@ -792,6 +1096,7 @@ window.PhotoCookInteraction = (() => {
 
     function handleWindowStart(e) {
         if (bgBrushEditing) return;
+
         if (!canvasElement || !window.PhotoCookLayerManager) return;
 
         const coords = getClientCoords(e);
@@ -804,6 +1109,7 @@ window.PhotoCookInteraction = (() => {
         // Keep the selected layer while the Selection Tool is active.
         if (isSelectionActive()) return;
 
+        // Deselect layers only when clicking outside the canvas.
         if (target && !canvasElement.contains(target)) {
             let needsRedraw = false;
 
@@ -819,6 +1125,7 @@ window.PhotoCookInteraction = (() => {
     }
 
     function handleMove(e) {
+
         if (bgBrushEditing) return;
 
         // Selection drawing takes priority over layer movement.
@@ -869,8 +1176,29 @@ window.PhotoCookInteraction = (() => {
             return;
         }
 
+
         const dx = pos.x - dragStartX;
         const dy = pos.y - dragStartY;
+
+        if (activeSectionImageLayer && isDraggingLayer) {
+            activeSectionImageLayer.x += dx;
+            activeSectionImageLayer.y += dy;
+
+            const sectionRect = getSectionRectForLayer(
+                activeSectionImageLayer
+            );
+
+            clampSectionImagePosition(
+                activeSectionImageLayer,
+                sectionRect
+            );
+
+            dragStartX = pos.x;
+            dragStartY = pos.y;
+
+            redrawCanvas();
+            return;
+        }
 
         if (isDraggingHandle && activeLayerForHandle) {
             activeLayerForHandle.x += dx;
@@ -903,13 +1231,60 @@ window.PhotoCookInteraction = (() => {
         redrawCanvas();
     }
 
+
     function handleEnd(e) {
+
+        // Finish Selection Tool drawing.
         if (isSelectionActive()) {
             const selection = window.PhotoCookSelectionInteraction;
 
             if (selection?.isDrawing) {
                 selection.handleEnd(e);
                 redrawCanvas();
+            }
+        }
+
+
+        if (activeSectionImageLayer) {
+            const pos = getCanvasMousePos(e, canvasElement);
+
+            const destination = pos
+                ? findSectionAtPosition(pos)
+                : null;
+
+            if (
+                destination &&
+                String(destination.id) !==
+                String(activeSectionImageLayer.sectionId)
+            ) {
+                activeSectionImageLayer.sectionId = destination.id;
+
+                const layers =
+                    window.PhotoCookLayerManager?.getLayers?.() || [];
+
+                const canvasLayer =
+                    layers.find(layer => layer.isCanvas);
+
+                const sections =
+                    canvasLayer?.backgroundConfig?.sections || [];
+
+                const destinationConfig = sections.find(
+                    section =>
+                        String(section.id) ===
+                        String(destination.id)
+                );
+
+                activeSectionImageLayer.sectionFit =
+                    destinationConfig?.fill?.fit === 'contain'
+                        ? 'contain'
+                        : 'cover';
+
+                fitSectionImageToRect(
+                    activeSectionImageLayer,
+                    destination
+                );
+
+                window.PhotoCookLayerManager?.notifyLayersChanged?.();
             }
         }
 
@@ -920,23 +1295,76 @@ window.PhotoCookInteraction = (() => {
             window.PhotoCookRotate?.end();
         }
 
-        // Synchronize the Resize/Rotate panel before clearing the layer.
+        // Synchronize the Transform UI before clearing the active layer.
         if (activeTransformLayer) {
             window.PhotoCookTransformUI?.sync(activeTransformLayer);
         }
 
+        // Reset interaction state.
         activeTransformType = null;
         activeTransformLayer = null;
 
         isDraggingHandle = false;
         isDraggingLayer = false;
         activeLayerForHandle = null;
+        activeSectionImageLayer = null;
 
         window.PhotoCookAutoAlign?.reset?.();
 
         redrawCanvas();
         drawSmartGuides();
     }
+
+    function handleSectionImageWheel(e) {
+        if (
+            !canvasElement ||
+            !window.PhotoCookLayerManager ||
+            isSelectionActive()
+        ) {
+            return;
+        }
+
+        const layer = window.PhotoCookLayerManager
+            .getLayers()
+            .find(item =>
+                item.isSectionImage &&
+                item.isSelected &&
+                item.visible !== false &&
+                !item.locked
+            );
+
+        if (!layer) return;
+
+        const pos = getCanvasMousePos(e, canvasElement);
+        if (!pos) return;
+
+        const rect = getSectionRectForLayer(layer);
+
+        if (
+            !rect ||
+            pos.x < rect.x ||
+            pos.x > rect.x + rect.width ||
+            pos.y < rect.y ||
+            pos.y > rect.y + rect.height
+        ) {
+            return;
+        }
+
+        e.preventDefault();
+
+        const currentZoom = Number(layer.sectionZoom) || 1;
+        const zoomChange = e.deltaY < 0 ? 1.08 : 0.92;
+
+        layer.sectionZoom = Math.max(
+            0.2,
+            Math.min(5, currentZoom * zoomChange)
+        );
+
+        fitSectionImageToRect(layer, rect);
+
+        redrawCanvas();
+    }
+
 
     function handleDoubleClick(e) {
         if (!isSelectionActive()) return;
@@ -1152,6 +1580,12 @@ window.PhotoCookInteraction = (() => {
         canvasElement.addEventListener(
             'dblclick',
             handleDoubleClick
+        );
+
+        canvasElement.addEventListener(
+            'wheel',
+            handleSectionImageWheel,
+            { passive: false }
         );
 
         window.addEventListener('mousedown', handleWindowStart);

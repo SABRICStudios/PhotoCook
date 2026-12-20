@@ -28,8 +28,12 @@
                 <canvas id="canvas"></canvas>
             </div>
                 <div id="canvas-zoom-controls">
+                    <button id="canvas-toggle" title="Canvas" aria-label="Toggle Canvas Studio">
+                        <i data-lucide="palette"></i>
+                    </button>
+
                     <button id="layers-toggle" title="Layers" aria-label="Toggle Layers">
-                        Layers
+                        <i data-lucide="layers"></i>
                     </button>
                     <button id="zoom-out" title="Zoom Out">−</button>
                     <span id="zoom-level">100%</span>
@@ -72,6 +76,10 @@
         <!--Layers-->
         <script src="javascript/Tools/Layers/layers.js"></script>
         <!---------->
+        <!--Canvas Studio-->
+        <script src="javascript/Tools/Canvas/canvas-studio.js"></script>
+        <!----------------->
+
         <!-----Smart Guide----->
         <script src="javascript/Interaction/auto-align.js"></script>
         <!--------------------->
@@ -112,9 +120,7 @@
         <script src="javascript/Tools/Selection/selection-processor.js"></script>
         <script src="javascript/Tools/Selection/selection-interaction.js"></script>
         <script src="javascript/Tools/Color grading/color-grading-processor.js"></script>
-        <script src="javascript/Tools/Color grading/color-grading.js"></script>        
-        <script src="javascript/Tools/Color grading/color-grading-mobile.js"></script>
-
+        <script src="javascript/Tools/Color grading/color-grading.js"></script>
         <script>
             /* PhotoCook — Canvas Setup & Initialization */
             (() => {
@@ -293,14 +299,32 @@
                     window.PhotoCookColorGrading.init('grading');
                 }
 
+                if (window.PhotoCookCanvas) {
+                    window.PhotoCookCanvas.init();
+                }
+
                 const backBtn = document.getElementById('back-btn');
+
                 if (backBtn) {
-                    backBtn.addEventListener('click', () => {
+                    backBtn.addEventListener('click', event => {
+                        if (
+                            window.PhotoCookCanvas?.requestExit &&
+                            !window.PhotoCookCanvas.requestExit()
+                        ) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            return;
+                        }
+
                         window.location.href = 'index.html';
                     });
                 }
             })();
         </script>
-        
+        <script src="https://unpkg.com/lucide@latest"></script>
+        <script>
+            lucide.createIcons();
+        </script>
+         
     </body>
 </html>

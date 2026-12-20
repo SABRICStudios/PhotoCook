@@ -69,56 +69,363 @@ window.PhotoCookEngine = (() => {
         return result;
     }
 
-    /**
-     * Initialize engine with the active workspace canvas
-     */
+
+    function renderCanvasBackground(ctx, layer) {
+        const width = canvasRef.width;
+        const height = canvasRef.height;
+
+        const config = layer.backgroundConfig || {
+            type: 'solid',
+            color: layer.background || '#ffffff'
+        };
+
+        ctx.save();
+        ctx.clearRect(0, 0, width, height);
+
+        // Apply Canvas Studio background transparency.
+        const canvasOpacity = Math.max(
+            0,
+            Math.min(100, Number(config.opacity ?? 100))
+        );
+
+        ctx.globalAlpha *= canvasOpacity / 100;
+
+        function getPresetLayout(layout, width, height) {
+            const layouts = {
+                '2-vertical': [2, 1],
+                '3-vertical': [3, 1],
+                '4-grid': [2, 2],
+                '3-horizontal': [1, 3],
+                '6-grid': [3, 2],
+                '9-grid': [3, 3]
+            };
+
+            const [columns, rows] = layouts[layout] || [2, 1];
+            const cellWidth = width / columns;
+            const cellHeight = height / rows;
+
+            return {
+                columns,
+                rows,
+                cells: Array.from({ length: columns * rows }, (_, index) => {
+                    const column = index % columns;
+                    const row = Math.floor(index / columns);
+
+                    return {
+                        x: column * cellWidth,
+                        y: row * cellHeight,
+                        width: cellWidth,
+                        height: cellHeight
+                    };
+                })
+            };
+        }
+
+        function drawPresetSection(ctx, section, rect) {
+            const fill = section?.fill || {
+                type: 'solid',
+                color: '#ffffff'
+            };
+
+            ctx.save();
+
+            const sectionOpacity = Math.max(
+                0,
+                Math.min(100, Number(section?.opacity ?? 100))
+            );
+
+            ctx.globalAlpha *= sectionOpacity / 100;
+
+            ctx.beginPath();
+            ctx.rect(rect.x, rect.y, rect.width, rect.height);
+            ctx.clip();
+
+            if (fill.type === 'gradient') {
+                const color1 = fill.color1 || '#3b82f6';
+                const color2 = fill.color2 || '#8b5cf6';
+                const angle = (Number(fill.angle) || 90) * Math.PI / 180;
+
+                const dx = Math.cos(angle) * rect.width / 2;
+                const dy = Math.sin(angle) * rect.height / 2;
+
+                const gradient = ctx.createLinearGradient(
+                    rect.x + rect.width / 2 - dx,
+                    rect.y + rect.height / 2 - dy,
+                    rect.x + rect.width / 2 + dx,
+                    rect.y + rect.height / 2 + dy
+                );
+
+                gradient.addColorStop(0, color1);
+                gradient.addColorStop(1, color2);
+
+                ctx.fillStyle = gradient;
+                ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+
+            } else if (fill.type === 'image') {
+                const image = fill.image;
+
+                if (image && image.complete && image.naturalWidth) {
+                    const fit = fill.fit || 'cover';
+
+                    const scale = fit === 'contain'
+                        ? Math.min(
+                            rect.width / image.naturalWidth,
+                            rect.height / image.naturalHeight
+                        )
+                        : Math.max(
+                            rect.width / image.naturalWidth,
+                            rect.height / image.naturalHeight
+                        );
+
+                    const drawWidth = image.naturalWidth * scale;
+                    const drawHeight = image.naturalHeight * scale;
+
+                    ctx.drawImage(
+                        image,
+                        rect.x + (rect.width - drawWidth) / 2,
+                        rect.y + (rect.height - drawHeight) / 2,
+                        drawWidth,
+                        drawHeight
+                    );
+                } else {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+                }
+
+            } else {
+                ctx.fillStyle = fill.color || '#ffffff';
+                ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+            }
+
+            ctx.restore();
+        }
+
+        function renderPresetDivided(ctx, config, width, height) {
+            const layout = getPresetLayout(config.layout, width, height);
+            const sections = config.sections || [];
+
+            layout.cells.forEach((rect, index) => {
+                drawPresetSection(ctx, sections[index], rect);
+            });
+
+            const borderWidth = Math.max(
+                0,
+                Math.min(100, Number(config.borderWidth) || 0)
+            );
+
+            if (borderWidth > 0) {
+                ctx.save();
+                ctx.strokeStyle = config.borderColor || '#ffffff';
+                ctx.lineWidth = borderWidth;
+
+                for (let column = 1; column < layout.columns; column++) {
+                    const x = width * column / layout.columns;
+
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, height);
+                    ctx.stroke();
+                }
+
+                for (let row = 1; row < layout.rows; row++) {
+                    const y = height * row / layout.rows;
+
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(width, y);
+                    ctx.stroke();
+                }
+
+                ctx.strokeRect(0, 0, width, height);
+                ctx.restore();
+            }
+        }
+
+
+        switch (config.type) {
+            case 'transparent':
+                // Keep the canvas transparent.
+                break;
+
+            case 'gradient': {
+                const colors = config.colors || [
+                    { color: '#ffffff', position: 0 },
+                    { color: '#000000', position: 100 }
+                ];
+
+                let gradient;
+
+                if (config.gradientType === 'radial') {
+                    gradient = ctx.createRadialGradient(
+                        width / 2, height / 2, 0,
+                        width / 2, height / 2,
+                        Math.max(width, height) / 2
+                    );
+                } else {
+                    const angle = (Number(config.angle) || 0) * Math.PI / 180;
+                    const dx = Math.cos(angle) * width / 2;
+                    const dy = Math.sin(angle) * height / 2;
+
+                    gradient = ctx.createLinearGradient(
+                        width / 2 - dx,
+                        height / 2 - dy,
+                        width / 2 + dx,
+                        height / 2 + dy
+                    );
+                }
+
+                colors.forEach(stop => {
+                    gradient.addColorStop(
+                        Math.max(0, Math.min(1, Number(stop.position) / 100)),
+                        stop.color
+                    );
+                });
+
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, width, height);
+                break;
+            }
+
+
+            case 'preset-divided': {
+                renderPresetDivided(ctx, config, width, height);
+                break;
+            }
+
+            case 'divided': {
+                const sections = config.sections || [];
+                const direction = config.direction || 'vertical';
+                const count = sections.length;
+
+                sections.forEach((section, index) => {
+                    ctx.fillStyle = section.color || '#ffffff';
+
+                    if (direction === 'horizontal') {
+                        const sectionHeight = height / count;
+                        ctx.fillRect(0, index * sectionHeight, width, sectionHeight);
+                    } else {
+                        const sectionWidth = width / count;
+                        ctx.fillRect(index * sectionWidth, 0, sectionWidth, height);
+                    }
+                });
+                break;
+            }
+
+            case 'image': {
+                const image = config.image;
+
+                if (image && image.complete && image.naturalWidth) {
+                    const fit = config.fit || 'cover';
+                    const scale = fit === 'contain'
+                        ? Math.min(width / image.naturalWidth, height / image.naturalHeight)
+                        : Math.max(width / image.naturalWidth, height / image.naturalHeight);
+
+                    const drawWidth = image.naturalWidth * scale;
+                    const drawHeight = image.naturalHeight * scale;
+
+                    const x = (width - drawWidth) / 2;
+                    const y = (height - drawHeight) / 2;
+
+                    ctx.drawImage(image, x, y, drawWidth, drawHeight);
+                }
+                break;
+            }
+
+            case 'solid':
+            default:
+                ctx.fillStyle = config.color || layer.background || '#ffffff';
+                ctx.fillRect(0, 0, width, height);
+                break;
+        }
+
+        ctx.restore();
+    }
+
     function init(canvas) {
         canvasRef = canvas;
         ctxRef = canvas.getContext('2d');
+
+        window.PhotoCookLayerManager?.ensureCanvasLayer?.(
+            canvas.width,
+            canvas.height
+        );
     }
 
-    /**
-     * Central Render Loop
-     * Clears canvas and draws background + all layers in stack order
-     */
     function render(isExporting = false, overlayCallback = null) {
         if (!canvasRef || !ctxRef) return;
 
-        // 1. Clear & Background
         ctxRef.clearRect(0, 0, canvasRef.width, canvasRef.height);
-        ctxRef.fillStyle = '#ffffff';
-        ctxRef.fillRect(0, 0, canvasRef.width, canvasRef.height);
 
-        // 2. Draw Layers
-        if (window.PhotoCookLayerManager) {
-            const layers = window.PhotoCookLayerManager.getLayers();
-            layers.forEach(layer => {
-                if (!layer || layer.visible === false) return;
-                if (layer.type === 'text') {
-                    ctxRef.save();
-                    const fontSize = layer.fontSize || 48;
-                    const lines = String(layer.text || '').split(/\r\n|\r|\n/);
-                    const lineHeight = fontSize * 1.2 + (layer.lineSpacing || 0);
-                    const paddingX = 20;
-                    const paddingY = 10;
+        const layers =
+            window.PhotoCookLayerManager?.getLayers?.() || [];
 
-                    ctxRef.font = `${layer.isItalic ? 'italic ' : ''}${layer.isBold ? 'bold ' : ''}${fontSize}px "${layer.fontFamily || 'Arial'}"`;
-                    if ('letterSpacing' in ctxRef) ctxRef.letterSpacing = `${layer.letterSpacing || 0}px`;
+        const canvasLayer = layers.find(layer => layer.isCanvas);
 
-                    const textWidth = Math.max(0, ...lines.map(line => ctxRef.measureText(line).width));
-                    layer.width = Math.max(40, textWidth + paddingX * 2);
-                    layer.height = Math.max(20, fontSize * 1.2 + (lines.length - 1) * lineHeight + paddingY * 2);
-                    layer.textPaddingX = paddingX;
-                    layer.textPaddingY = paddingY;
-                    ctxRef.restore();
-
-                }
-                drawLayer(ctxRef, layer);
-            });
+        // 1. Render canvas background first.
+        if (canvasLayer && canvasLayer.visible !== false) {
+            renderCanvasBackground(ctxRef, canvasLayer);
         }
 
-        // 3. Render UI Overlays (Selection Marquee, Handles) when not exporting
-        if (!isExporting && overlayCallback && typeof overlayCallback === 'function') {
+        // 2. Render image and text layers above the background.
+        layers.forEach(layer => {
+            if (
+                !layer ||
+                layer.isCanvas ||
+                layer.visible === false
+            ) {
+                return;
+            }
+
+            if (layer.type === 'text') {
+                ctxRef.save();
+
+                const fontSize = layer.fontSize || 48;
+                const lines = String(layer.text || '').split(/\r\n|\r|\n/);
+                const lineHeight =
+                    fontSize * 1.2 + (layer.lineSpacing || 0);
+
+                const paddingX = 20;
+                const paddingY = 10;
+
+                ctxRef.font =
+                    `${layer.isItalic ? 'italic ' : ''}${layer.isBold ? 'bold ' : ''}${fontSize}px "${layer.fontFamily || 'Arial'}"`;
+
+                if ('letterSpacing' in ctxRef) {
+                    ctxRef.letterSpacing =
+                        `${layer.letterSpacing || 0}px`;
+                }
+
+                const textWidth = Math.max(
+                    0,
+                    ...lines.map(line => ctxRef.measureText(line).width)
+                );
+
+                layer.width = Math.max(
+                    40,
+                    textWidth + paddingX * 2
+                );
+
+                layer.height = Math.max(
+                    20,
+                    fontSize * 1.2 +
+                    (lines.length - 1) * lineHeight +
+                    paddingY * 2
+                );
+
+                layer.textPaddingX = paddingX;
+                layer.textPaddingY = paddingY;
+
+                ctxRef.restore();
+            }
+
+            drawLayer(ctxRef, layer);
+        });
+
+        // 3. Render interaction overlays.
+        if (
+            !isExporting &&
+            typeof overlayCallback === 'function'
+        ) {
             overlayCallback(ctxRef);
         }
     }
@@ -340,9 +647,55 @@ window.PhotoCookEngine = (() => {
         ctx.restore();
     }
 
-    /**
-     * Draw an individual layer with transforms & adjustments applied
-     */
+    function getSectionImageRect(layer) {
+        if (!layer?.isSectionImage || layer.sectionId == null) return null;
+
+        const layers = window.PhotoCookLayerManager?.getLayers?.() || [];
+        const canvasLayer = layers.find(item => item.isCanvas);
+
+        if (!canvasLayer || !canvasRef) return null;
+
+        const config = canvasLayer.backgroundConfig;
+        if (config?.type !== 'preset-divided') return null;
+
+        const layouts = {
+            '2-vertical': [2, 1],
+            '3-vertical': [3, 1],
+            '4-grid': [2, 2],
+            '3-horizontal': [1, 3],
+            '6-grid': [3, 2],
+            '9-grid': [3, 3]
+        };
+
+        const [columns, rows] = layouts[config.layout] || [2, 1];
+        const sections = config.sections || [];
+
+        const sectionIndex = sections.findIndex(
+            section => String(section.id) === String(layer.sectionId)
+        );
+
+        if (sectionIndex < 0 || sectionIndex >= columns * rows) return null;
+
+        const cellWidth = canvasRef.width / columns;
+        const cellHeight = canvasRef.height / rows;
+
+        const column = sectionIndex % columns;
+        const row = Math.floor(sectionIndex / columns);
+
+        const borderWidth = Math.max(
+            0,
+            Math.min(100, Number(config.borderWidth) || 0)
+        );
+
+        const inset = borderWidth / 2;
+
+        return {
+            x: column * cellWidth + inset,
+            y: row * cellHeight + inset,
+            width: Math.max(1, cellWidth - borderWidth),
+            height: Math.max(1, cellHeight - borderWidth)
+        };
+    }
     
     function drawLayer(ctx, layer) {
         if (!layer || layer.visible === false) return;
@@ -494,11 +847,60 @@ window.PhotoCookEngine = (() => {
                     ctx.restore();
                 }
             });
-
         } else {
-            // Image layer rendering
-            ctx.translate(layer.x + layer.width / 2, layer.y + layer.height / 2);
-            if (layer.rotation) ctx.rotate(layer.rotation * Math.PI / 180);
+
+                let sectionRect = null;
+
+                if (layer.isSectionImage) {
+                    sectionRect = getSectionImageRect(layer);
+
+                    if (!sectionRect) {
+                        ctx.restore();
+                        return;
+                    }
+
+                    // Get opacity from the section this image belongs to.
+                    const layers = window.PhotoCookLayerManager?.getLayers?.() || [];
+                    const canvasLayer = layers.find(item => item.isCanvas);
+                    const sections = canvasLayer?.backgroundConfig?.sections || [];
+
+                    const linkedSection = sections.find(
+                        section => String(section.id) === String(layer.sectionId)
+                    );
+
+                    const sectionOpacity = Math.max(
+                        0,
+                        Math.min(100, Number(linkedSection?.opacity ?? 100))
+                    );
+
+                    ctx.globalAlpha *= sectionOpacity / 100;
+
+                    ctx.beginPath();
+                    ctx.rect(
+                        sectionRect.x,
+                        sectionRect.y,
+                        sectionRect.width,
+                        sectionRect.height
+                    );
+                    ctx.clip();
+
+                    const offsetX = Number(layer.sectionOffsetX) || 0;
+                    const offsetY = Number(layer.sectionOffsetY) || 0;
+
+                    ctx.translate(
+                        layer.x + layer.width / 2 + offsetX,
+                        layer.y + layer.height / 2 + offsetY
+                    );
+                } else {
+                    ctx.translate(
+                        layer.x + layer.width / 2,
+                        layer.y + layer.height / 2
+                    );
+                }
+
+            if (layer.rotation) {
+                ctx.rotate(layer.rotation * Math.PI / 180);
+            }
 
             // Run each processor safely. A failure in one tool must not
             // prevent the remaining layer or canvas from rendering.
@@ -557,24 +959,26 @@ window.PhotoCookEngine = (() => {
                 ? canvasFilters.join(' ')
                 : 'none';
 
-            // A failed or invalid image source should not abort the render.
-            try {
-                if (finalImage) {
-                    ctx.drawImage(
-                        finalImage,
-                        -layer.width / 2,
-                        -layer.height / 2,
-                        layer.width,
-                        layer.height
-                    );
-                }
-            } catch (error) {
-                console.error('[PhotoCook Engine] Layer drawing failed:', error);
-            };
 
-        
-        ctx.restore();
-    }}
+                try {
+                    if (finalImage) {
+                        ctx.drawImage(
+                            finalImage,
+                            -layer.width / 2,
+                            -layer.height / 2,
+                            layer.width,
+                            layer.height
+                        );
+                    }
+                } catch (error) {
+                    console.error('[PhotoCook Engine] Layer drawing failed:', error);
+                }
+            }
+
+            // Restore canvas state for both text and image layers.
+            ctx.restore();
+        }
+
 
 
 

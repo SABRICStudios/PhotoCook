@@ -5,6 +5,8 @@ window.PhotoCookLayerManager = (() => {
 
     const MAX_WORKING_DIMENSION = 2048;
     let imageLayers = [];
+    let canvasWidth = 0;
+    let canvasHeight = 0;
 
     function getImageSize(image) {
         return {
@@ -54,6 +56,57 @@ window.PhotoCookLayerManager = (() => {
 
     function getLayers() {
         return imageLayers;
+    }
+
+    function ensureCanvasLayer(width, height) {
+        let canvasLayer = imageLayers.find(layer => layer.isCanvas);
+
+        if (canvasLayer) {
+            canvasLayer.width = width;
+            canvasLayer.height = height;
+
+            if (!canvasLayer.backgroundConfig) {
+                canvasLayer.backgroundConfig = {
+                    type: 'solid',
+                    color: canvasLayer.background || '#ffffff'
+                };
+            }
+
+            
+            canvasWidth = width;
+            canvasHeight = height;
+            return canvasLayer;
+        }
+
+        canvasLayer = {
+            type: 'canvas',
+            isCanvas: true,
+            name: 'Canvas',
+
+            x: 0,
+            y: 0,
+            width,
+            height,
+
+            background: '#ffffff',
+            backgroundConfig: {
+                type: 'solid',
+                color: '#ffffff'
+            },
+            visible: true,
+            locked: true,
+            isSelected: false,
+            
+
+            handleBounds: null
+        };
+
+        // Canvas must always be the bottommost layer.
+        imageLayers.unshift(canvasLayer);
+
+        notifyLayersChanged();
+
+        return canvasLayer;
     }
 
     function notifyLayersChanged() {
@@ -136,6 +189,112 @@ window.PhotoCookLayerManager = (() => {
         return newLayer;
     }
 
+
+    function addSectionImageLayer(sourceImage, canvasWidth, canvasHeight, sectionId, sectionRect, fit = 'cover') {
+        if (!sourceImage || !sectionRect) {
+            console.error('[PhotoCook Layers] Missing section image or section rectangle.');
+            return null;
+        }
+
+        const originalSize = getImageSize(sourceImage);
+
+        if (!originalSize.width || !originalSize.height) {
+            console.error('[PhotoCook Layers] Invalid section image dimensions.');
+            return null;
+        }
+
+        ensureCanvasLayer(canvasWidth, canvasHeight);
+
+        const workingImage = createWorkingImage(sourceImage);
+
+        const workingSize = getImageSize(workingImage);
+
+        if (!workingSize.width || !workingSize.height) {
+            console.error('[PhotoCook Layers] Could not create working image.');
+            return null;
+        }
+
+        const sectionWidth = sectionRect.width;
+        const sectionHeight = sectionRect.height;
+
+        if (sectionWidth <= 0 || sectionHeight <= 0) {
+            console.error('[PhotoCook Layers] Invalid section dimensions.');
+            return null;
+        }
+
+        const normalizedFit = fit === 'contain' ? 'contain' : 'cover';
+
+        const scaleX = sectionWidth / workingSize.width;
+        const scaleY = sectionHeight / workingSize.height;
+
+        const displayScale = normalizedFit === 'cover'
+            ? Math.max(scaleX, scaleY)
+            : Math.min(scaleX, scaleY);
+
+        const displayWidth = workingSize.width * displayScale;
+        const displayHeight = workingSize.height * displayScale;
+
+        // Deselect existing layers.
+        imageLayers.forEach(layer => {
+            layer.isSelected = false;
+            layer.handleBounds = null;
+        });
+
+        const layer = {
+            id: 'section-image-' + Date.now() + '-' + imageLayers.length,
+
+            img: workingImage,
+            originalImg: sourceImage,
+
+            originalWidth: originalSize.width,
+            originalHeight: originalSize.height,
+
+            workingWidth: workingSize.width,
+            workingHeight: workingSize.height,
+
+            workingScale: workingSize.width / originalSize.width,
+
+            x: sectionRect.x + (sectionWidth - displayWidth) / 2,
+            y: sectionRect.y + (sectionHeight - displayHeight) / 2,
+
+            width: displayWidth,
+            height: displayHeight,
+
+            rotation: 0,
+
+            isSelected: true,
+            isSectionImage: true,
+            sectionId: sectionId,
+
+            sectionFit: normalizedFit,
+            sectionZoom: 1,
+            sectionOffsetX: 0,
+            sectionOffsetY: 0,
+
+            handleBounds: null,
+
+            imageRevision: 1,
+            filterRevision: 0,
+
+            adjustments: {},
+            regionAdjustments: [],
+
+            filters: [],
+            activeFilter: 'none',
+            filterIntensity: 100,
+            regionFilters: [],
+
+            colorGrading: {},
+            regionColorGrading: []
+        };
+
+        imageLayers.push(layer);
+
+        notifyLayersChanged();
+
+        return layer;
+    }
+
     function getSelectedLayer() {
         return imageLayers.find(layer => layer.isSelected) || null;
     }
@@ -146,12 +305,6 @@ window.PhotoCookLayerManager = (() => {
         });
     }
 
-    /*
-     * Replace the image content of the selected layer.
-     * This is for operations that genuinely create a new base image.
-     * Crop/export handling will be connected separately so a crop can
-     * be rendered from the original source rather than the preview.
-     */
     function updateSelectedLayerImage(newSource, newWidth, newHeight) {
         const layer = getSelectedLayer();
         if (!layer || !newSource) return false;
@@ -244,6 +397,8 @@ window.PhotoCookLayerManager = (() => {
     }
 
     function removeLayer(targetLayer) {
+        if (!targetLayer || targetLayer.isCanvas) return false;
+
         const index = imageLayers.indexOf(targetLayer);
         if (index === -1) return false;
 
@@ -300,13 +455,20 @@ window.PhotoCookLayerManager = (() => {
         });
 
         imageLayers = [];
+
+        if (canvasWidth && canvasHeight) {
+            ensureCanvasLayer(canvasWidth, canvasHeight);
+        }
+
         notifyLayersChanged();
     }
 
     return {
         MAX_WORKING_DIMENSION,
         getLayers,
+        ensureCanvasLayer,
         addLayer,
+        addSectionImageLayer,
         addTextLayer,
         getSelectedLayer,
         deselectAll,
@@ -318,6 +480,7 @@ window.PhotoCookLayerManager = (() => {
         getWorkingImage,
         createWorkingImage,
         removeLayer,
-        clearLayers
+        clearLayers,
+        notifyLayersChanged
     };
 })();
