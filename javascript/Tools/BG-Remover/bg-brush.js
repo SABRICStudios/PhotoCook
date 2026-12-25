@@ -7,6 +7,7 @@ window.PhotoCookBGBrush = (() => {
     let targetLayer = null;
     let maskData = null;
     let onChange = null;
+    let onStrokeComplete = null;
     let drawing = false;
     let lastPoint = null;
     let strokeStart = null;
@@ -16,10 +17,6 @@ window.PhotoCookBGBrush = (() => {
     let cursorInner = null;
     let cursorVisible = false;
     let cursorPosition = null;
-
-    const history = [];
-    const redoHistory = [];
-    const MAX_HISTORY = 15;
 
     const settings = {
         mode: "erase",
@@ -165,10 +162,15 @@ window.PhotoCookBGBrush = (() => {
     }
 
     function setMask(data) {
-        if (!data || !window.PhotoCookBGMask)
+        if (!data || !window.PhotoCookBGMask) {
             throw new Error("BG Mask module unavailable.");
+        }
 
-        PhotoCookBGMask.validateMask(data.mask, data.width, data.height);
+        PhotoCookBGMask.validateMask(
+            data.mask,
+            data.width,
+            data.height
+        );
 
         maskData = {
             mask: new Uint8Array(data.mask),
@@ -176,12 +178,15 @@ window.PhotoCookBGBrush = (() => {
             height: data.height
         };
 
-        history.length = 0;
-        redoHistory.length = 0;
         drawing = false;
         strokeStart = null;
         lastPoint = null;
-        return maskData;
+        pointerId = null;
+
+        notify();
+        updateCursor();
+
+        return getMask();
     }
 
     function getMask() {
@@ -359,11 +364,7 @@ function pointerDown(event) {
             canvas.releasePointerCapture(event.pointerId);
         }
 
-        if (strokeStart) {
-            history.push(strokeStart);
-            if (history.length > MAX_HISTORY) history.shift();
-            redoHistory.length = 0;
-        }
+        const before = strokeStart;
 
         strokeStart = null;
         lastPoint = null;
@@ -374,30 +375,17 @@ function pointerDown(event) {
             updateCursor();
         }
 
+        if (before && typeof onStrokeComplete === "function") {
+            onStrokeComplete({
+                before: new Uint8Array(before),
+                after: getMask()
+            });
+        }
+
         notify();
     }
 
-    function undo() {
-        if (!maskData || drawing || !history.length) return false;
-
-        redoHistory.push(new Uint8Array(maskData.mask));
-        maskData.mask = history.pop();
-        notify();
-        return true;
-    }
-
-    function redo() {
-        if (!maskData || drawing || !redoHistory.length) return false;
-
-        history.push(new Uint8Array(maskData.mask));
-        if (history.length > MAX_HISTORY) history.shift();
-        maskData.mask = redoHistory.pop();
-        notify();
-        return true;
-    }
-
-
-    function attach(targetCanvas, callback, layer) {
+    function attach(targetCanvas, callback, layer, strokeCallback = null) {
         detach();
 
         if (!(targetCanvas instanceof HTMLCanvasElement))
@@ -412,6 +400,7 @@ function pointerDown(event) {
         canvas = targetCanvas;
         targetLayer = layer;
         onChange = callback;
+        onStrokeComplete = strokeCallback;
 
         canvas.style.cursor = "none";
         canvas.style.touchAction = "none";
@@ -445,6 +434,7 @@ function pointerDown(event) {
         canvas = null;
         targetLayer = null;
         onChange = null;
+        onStrokeComplete = null;
         drawing = false;
         strokeStart = null;
         lastPoint = null;
@@ -454,8 +444,6 @@ function pointerDown(event) {
     function destroy() {
         detach();
         maskData = null;
-        history.length = 0;
-        redoHistory.length = 0;
     }
 
     return Object.freeze({
@@ -464,11 +452,8 @@ function pointerDown(event) {
         getMask,
         attach,
         detach,
-        undo,
-        redo,
         destroy,
         getSettings: () => ({ ...settings }),
-        canUndo: () => history.length > 0,
-        canRedo: () => redoHistory.length > 0
+        isDrawing: () => drawing
     });
 })();

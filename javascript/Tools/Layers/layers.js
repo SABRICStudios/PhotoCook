@@ -217,9 +217,16 @@ window.PhotoCookLayers = (() => {
             return;
         }
 
-        layer.name = value;
-        input.blur();
+        if (value === (layer.name || '')) {
+            input.blur();
+            return;
+        }
 
+        window.PhotoCookHistory?.run('Rename layer', () => {
+            layer.name = value;
+        });
+
+        input.blur();
         render();
     }
 
@@ -285,19 +292,20 @@ window.PhotoCookLayers = (() => {
 
         if (index < 0) return;
 
-        const duplicate = cloneValue(layer);
+        window.PhotoCookHistory?.run('Duplicate layer', () => {
+            const duplicate = cloneValue(layer);
 
-        layers.forEach(item => {
-            item.isSelected = false;
-            item.handleBounds = null;
+            layers.forEach(item => {
+                item.isSelected = false;
+                item.handleBounds = null;
+            });
+
+            duplicate.isSelected = true;
+            duplicate.handleBounds = null;
+            duplicate.name = `${layer.name || getLayerName(layer, index)} copy`;
+
+            layers.splice(index + 1, 0, duplicate);
         });
-
-        duplicate.isSelected = true;
-        duplicate.handleBounds = null;
-        duplicate.name = `${layer.name || getLayerName(layer, index)} copy`;
-
-        // Insert directly above the original layer.
-        layers.splice(index + 1, 0, duplicate);
 
         render();
         redrawCanvas();
@@ -322,20 +330,22 @@ window.PhotoCookLayers = (() => {
             return;
         }
 
-        manager().removeLayer(layer);
+        window.PhotoCookHistory?.run('Delete layer', () => {
+            manager().removeLayer(layer);
 
-        const remaining = getLayers();
+            const remaining = getLayers();
 
-        if (remaining.length) {
-            const next = remaining[
-                Math.min(index, remaining.length - 1)
-            ];
+            if (remaining.length) {
+                const next = remaining[
+                    Math.min(index, remaining.length - 1)
+                ];
 
-            selectLayer(next);
-        } else {
-            render();
-            redrawCanvas();
-        }
+                selectLayer(next);
+            }
+        });
+
+        render();
+        redrawCanvas();
     }
 
     /* ----------------------------------------
@@ -345,12 +355,14 @@ window.PhotoCookLayers = (() => {
     function toggleVisibility(layer) {
         if (!layer || layer.isCanvas) return;
 
-        layer.visible = layer.visible === false;
+        window.PhotoCookHistory?.run('Toggle layer visibility', () => {
+            layer.visible = layer.visible === false;
 
-        if (!layer.visible) {
-            layer.isSelected = false;
-            layer.handleBounds = null;
-        }
+            if (!layer.visible) {
+                layer.isSelected = false;
+                layer.handleBounds = null;
+            }
+        });
 
         render();
         redrawCanvas();
@@ -363,7 +375,9 @@ window.PhotoCookLayers = (() => {
     function toggleLock(layer) {
         if (!layer) return;
 
-        layer.locked = !layer.locked;
+        window.PhotoCookHistory?.run('Toggle layer lock', () => {
+            layer.locked = !layer.locked;
+        });
 
         render();
         redrawCanvas();
@@ -377,13 +391,6 @@ window.PhotoCookLayers = (() => {
     function moveLayerToPosition(layer, targetLayer, placeBelow) {
         const layers = getLayers();
 
-        const canvasIndex = layers.findIndex(item => item.isCanvas);
-
-        if (canvasIndex > 0) {
-            const [canvasLayer] = layers.splice(canvasIndex, 1);
-            layers.unshift(canvasLayer);
-        }
-
         if (!layer || !targetLayer) return;
         if (layer.isCanvas || targetLayer.isCanvas) return;
 
@@ -394,22 +401,23 @@ window.PhotoCookLayers = (() => {
             return;
         }
 
-        layers.splice(from, 1);
+        window.PhotoCookHistory?.run('Reorder layers', () => {
+            layers.splice(from, 1);
 
-        const newTargetIndex = layers.indexOf(targetLayer);
+            const newTargetIndex = layers.indexOf(targetLayer);
 
-        const insertIndex = placeBelow
-            ? newTargetIndex
-            : newTargetIndex + 1;
+            const insertIndex = placeBelow
+                ? newTargetIndex
+                : newTargetIndex + 1;
 
-        // Never allow insertion below the Canvas.
-        layers.splice(Math.max(1, insertIndex), 0, layer);
+            layers.splice(Math.max(1, insertIndex), 0, layer);
+        });
 
         render();
         redrawCanvas();
     }
-
-let dragState = null;
+    
+    let dragState = null;
 
 
     function clearDragIndicators() {

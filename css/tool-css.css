@@ -3041,6 +3041,147 @@
     cursor: pointer;
 }
 
+/* =========================================
+   FriedPhoto — Selected Areas UI
+========================================= */
+
+#selection-sub-toolbar .selection-areas-section {
+    margin-bottom: 17px;
+}
+
+#selection-sub-toolbar .selection-areas-count {
+    color: #888;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0;
+}
+
+#selection-sub-toolbar .selection-areas-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 190px;
+    overflow-y: auto;
+}
+
+#selection-sub-toolbar .selection-areas-empty {
+    min-height: 85px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: #252525;
+    border: 1px dashed #444;
+    border-radius: 8px;
+    color: #bbb;
+    font-size: 11px;
+}
+
+#selection-sub-toolbar .selection-areas-empty-icon {
+    font-size: 21px;
+    color: #888;
+}
+
+#selection-sub-toolbar .selection-areas-empty small {
+    color: #777;
+    font-size: 9px;
+}
+
+#selection-sub-toolbar .selection-areas-list::-webkit-scrollbar {
+    width: 4px;
+}
+
+#selection-sub-toolbar .selection-areas-list::-webkit-scrollbar-thumb {
+    background: #555;
+    border-radius: 5px;
+}
+
+/* FriedPhoto — Selected Areas Items */
+
+#selection-sub-toolbar .selection-area-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 43px;
+    padding: 6px 9px;
+    background: #292929;
+    border: 1px solid #383838;
+    border-radius: 8px;
+}
+
+#selection-sub-toolbar .selection-area-number {
+    width: 27px;
+    height: 27px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #414141;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#selection-sub-toolbar .selection-area-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    color: #eee;
+    font-size: 11px;
+}
+
+#selection-sub-toolbar .selection-area-info small {
+    color: #888;
+    font-size: 9px;
+}
+
+#selection-sub-toolbar .selection-area-delete {
+    width: 27px;
+    height: 27px;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #aaa;
+    font-size: 19px;
+    cursor: pointer;
+}
+
+#selection-sub-toolbar .selection-area-delete:hover {
+    background: #713333;
+    color: #fff;
+}
+
+/* Selected Areas — active area */
+#selection-sub-toolbar .selection-area-item {
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+#selection-sub-toolbar .selection-area-item:hover {
+    background: #333;
+    border-color: #555;
+}
+
+#selection-sub-toolbar .selection-area-item.active {
+    background: #383838;
+    border: 1px solid #fff;
+}
+
+#selection-sub-toolbar .selection-area-item.active .selection-area-number {
+    background: #fff;
+    color: #171717;
+}
+
+#selection-sub-toolbar .selection-area-item:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
 @media (max-width: 600px) {
     #selection-sub-toolbar .selection-brush-page:not([hidden]) {
         padding: 12px 13px 16px;
@@ -4887,4 +5028,592 @@
 
 .pc-preset-image-delete:active {
     transform: scale(0.98);
+}
+
+
+
+/* ==========================================
+   PhotoCook — Curves Tool
+   Responsive Desktop + Mobile UI
+========================================== */
+
+#curves-sub-toolbar {
+    position: fixed;
+    z-index: 1200;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+
+    width: min(540px, calc(100vw - 32px));
+    max-height: min(720px, 85dvh);
+
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+
+    color: #f2f2f2;
+    background: #171717;
+    border: 1px solid #34343d;
+    border-radius: 14px;
+    box-shadow: 0 12px 45px rgba(0, 0, 0, 0.48);
+
+    font-family: inherit;
+    box-sizing: border-box;
+}
+
+#curves-sub-toolbar[hidden] {
+    display: none !important;
+}
+
+#curves-sub-toolbar *,
+#curves-sub-toolbar *::before,
+#curves-sub-toolbar *::after {
+    box-sizing: border-box;
+}
+
+#curves-sub-toolbar button {
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Header */
+
+.curves-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 16px;
+    border-bottom: 1px solid #303030;
+    flex-shrink: 0;
+}
+
+.curves-heading {
+    min-width: 0;
+}
+
+.curves-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+    color: #ffffff;
+}
+
+.curves-subtitle {
+    margin-top: 3px;
+    color: #999999;
+    font-size: 11px;
+}
+
+.curves-close-btn {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border: 1px solid #383838;
+    border-radius: 8px;
+    background: #242424;
+    color: #ffffff;
+    font-size: 20px;
+}
+
+/* Channel Selector */
+
+.curves-channel-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+    padding: 12px 14px;
+    border-bottom: 1px solid #303030;
+    flex-shrink: 0;
+}
+
+.curves-channel-btn {
+    min-width: 0;
+    height: 36px;
+    border: 1px solid #383838;
+    border-radius: 7px;
+    background: #242424;
+    color: #a0a0ae !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    transition: background .15s, border-color .15s;
+}
+
+.curves-channel-btn.active {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #111111 !important;
+}
+
+/* Graph Area */
+
+.curves-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 14px;
+    scrollbar-width: thin;
+    scrollbar-color: #484852 transparent;
+}
+
+.curves-graph-section {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+}
+
+.curves-graph-heading {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: #a0a0ae;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* Square Interactive Graph */
+
+.curves-graph-wrapper {
+    position: relative;
+    width: min(100%, 420px);
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    border: 1px solid #45454d;
+    border-radius: 5px;
+    background: #202024;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.curves-graph-wrapper canvas,
+.curves-graph-wrapper svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.curves-graph-wrapper canvas {
+    pointer-events: none;
+}
+
+.curves-graph-wrapper svg {
+    overflow: visible;
+    touch-action: none;
+}
+
+/* Graph Axis Labels */
+
+.curves-axis-labels {
+    width: min(100%, 420px);
+    display: flex;
+    justify-content: space-between;
+    color: #85858f;
+    font-size: 10px;
+}
+
+/* Selected Point Information */
+
+.curves-point-info {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid #34343d;
+    border-radius: 8px;
+    background: #202024;
+    color: #a0a0ae;
+    font-size: 11px;
+}
+
+.curves-point-info strong {
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Graph Actions */
+
+.curves-graph-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.curves-graph-actions button {
+    flex: 1;
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 9px;
+    border: 1px solid #383838;
+    border-radius: 7px;
+    background: #242424;
+    color: #e5e5eb;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.curves-graph-actions button:hover {
+    background: #353535;
+}
+
+/* Footer */
+
+.curves-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 14px;
+    border-top: 1px solid #303030;
+    flex-shrink: 0;
+}
+
+.curves-reset-btn,
+.curves-done-btn {
+    min-height: 38px;
+    padding: 0 20px;
+    border-radius: 7px;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+}
+
+.curves-reset-btn {
+    background: #242424;
+    border: 1px solid #383838;
+    color: #e5e5eb !important;
+}
+
+.curves-done-btn {
+    background: #ffffff;
+    border: 1px solid #ffffff;
+    color: #111111 !important;
+}
+
+/* Mobile Layout */
+
+@media (max-width: 600px) {
+    #curves-sub-toolbar {
+        left: 0;
+        bottom: 0;
+        transform: none;
+
+        width: 100%;
+        max-height: min(620px, 82dvh);
+
+        border-radius: 13px 13px 0 0;
+        border-left: none;
+        border-right: none;
+        border-bottom: none;
+    }
+
+    .curves-header {
+        padding: 11px 13px;
+    }
+
+    .curves-channel-bar {
+        padding: 10px 12px;
+        gap: 6px;
+    }
+
+    .curves-channel-btn {
+        height: 38px;
+        font-size: 11px !important;
+    }
+
+    .curves-content {
+        padding: 12px;
+    }
+
+    .curves-graph-wrapper {
+        width: min(100%, 390px);
+    }
+
+    .curves-graph-actions button {
+        min-height: 40px;
+    }
+
+    .curves-footer {
+        padding: 10px 13px max(10px, env(safe-area-inset-bottom));
+    }
+
+    .curves-reset-btn,
+    .curves-done-btn {
+        min-height: 40px;
+    }
+}
+
+/* Small Mobile */
+
+@media (max-width: 360px) {
+    .curves-content {
+        padding: 9px;
+    }
+
+    .curves-channel-bar {
+        gap: 4px;
+        padding: 9px;
+    }
+
+    .curves-channel-btn {
+        font-size: 10px !important;
+    }
+}
+
+/* Landscape Mobile */
+
+@media (max-height: 500px) and (orientation: landscape) {
+    #curves-sub-toolbar {
+        max-height: 90dvh;
+    }
+
+    .curves-content {
+        overflow-y: auto;
+    }
+}
+
+
+/* Curves — Transparent Image Preview */
+
+#curves-sub-toolbar {
+    background: transparent;
+    box-shadow: none;
+}
+
+#curves-sub-toolbar .curves-graph-section,
+#curves-sub-toolbar .curves-graph-wrapper {
+    background: transparent !important;
+}
+
+#curves-sub-toolbar .curves-graph-wrapper {
+    border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+#curves-sub-toolbar .curves-graph-svg {
+    background: transparent !important;
+}
+
+#curves-sub-toolbar .curves-grid path {
+    stroke: rgba(255, 255, 255, 0.22);
+    fill: none;
+}
+
+#curves-sub-toolbar .curves-diagonal {
+    stroke: rgba(255, 255, 255, 0.45);
+}
+
+#curves-sub-toolbar .curves-line {
+    stroke: #ffffff;
+    stroke-width: 2;
+    fill: none;
+}
+
+#curves-sub-toolbar .curves-control-point {
+    fill: #ffffff;
+    stroke: #222222;
+    stroke-width: 1.5;
+}
+
+#curves-sub-toolbar .curves-control-point.selected {
+    r: 6;
+    stroke: #ffffff;
+    stroke-width: 2;
+}
+
+/* Keep controls readable */
+#curves-sub-toolbar .curves-header,
+#curves-sub-toolbar .curves-channel-selector,
+#curves-sub-toolbar .curves-graph-actions,
+#curves-sub-toolbar .curves-footer {
+    background: rgba(20, 20, 20, 0.88);
+}
+
+
+/* Curves — Visibility and Controls Fix */
+
+#curves-sub-toolbar {
+    display: none;
+    pointer-events: none;
+}
+
+#curves-sub-toolbar.active {
+    display: flex;
+    pointer-events: auto;
+}
+
+/* Channel selector — match JavaScript class */
+#curves-sub-toolbar .curves-channel-selector {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+    padding: 12px 14px;
+    flex-shrink: 0;
+    background: rgba(20, 20, 20, 0.88);
+}
+
+/* Keep graph actions visible */
+#curves-sub-toolbar .curves-graph-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 14px;
+    background: rgba(20, 20, 20, 0.88);
+}
+
+#curves-sub-toolbar .curves-graph-actions button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    flex: 1;
+    visibility: visible;
+    opacity: 1;
+    background: #292929;
+    border: 1px solid #555;
+    color: #fff;
+}
+
+/* Close button */
+#curves-sub-toolbar .curves-close-btn {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    color: #fff;
+    background: #292929;
+    border: 1px solid #555;
+    font-size: 23px;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+/* Footer buttons */
+#curves-sub-toolbar .curves-footer {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(20, 20, 20, 0.92);
+}
+
+#curves-sub-toolbar .curves-reset-btn,
+#curves-sub-toolbar .curves-done-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    cursor: pointer;
+}
+
+#curves-sub-toolbar .curves-reset-btn {
+    color: #fff !important;
+    background: #292929;
+    border: 1px solid #555;
+}
+
+#curves-sub-toolbar .curves-done-btn {
+    color: #111 !important;
+    background: #fff;
+    border: 1px solid #fff;
+}
+
+/* Curves — Transparent Footer */
+#curves-sub-toolbar .curves-footer {
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+}
+
+/* Curves — Prevent endpoint clipping */
+#curves-sub-toolbar .curves-graph-wrapper {
+    overflow: visible !important;
+    padding: 10px;
+}
+
+#curves-sub-toolbar .curves-graph-wrapper svg {
+    overflow: visible !important;
+}
+
+#curves-sub-toolbar .curves-control-point {
+    visibility: visible !important;
+}
+
+/* Curves — Fit complete graph without scrolling */
+#curves-sub-toolbar {
+    height: auto !important;
+    max-height: 94dvh !important;
+    overflow: hidden !important;
+}
+
+#curves-sub-toolbar .curves-content {
+    flex: 0 1 auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 10px 16px !important;
+}
+
+#curves-sub-toolbar .curves-graph-section {
+    flex: none !important;
+    gap: 6px !important;
+}
+
+#curves-sub-toolbar .curves-graph-wrapper {
+    width: min(100%, 300px) !important;
+    aspect-ratio: 1 / 1;
+    padding: 10px !important;
+    overflow: visible !important;
+    margin: 0 auto;
+}
+
+#curves-sub-toolbar .curves-graph-wrapper svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible !important;
+}
+
+#curves-sub-toolbar .curves-footer {
+    flex: 0 0 auto !important;
+    margin-top: 0 !important;
+    padding: 8px 16px !important;
+}
+
+#curves-sub-toolbar .curves-remove-btn {
+    color: #000000 !important;
+}
+
+/* Curves — Remove Point Button */
+#curves-sub-toolbar .curves-remove-btn {
+    color: #ffffff !important;
+    background: #252525 !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    border-radius: 10px !important;
+    padding: 9px 18px !important;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease,
+                transform 0.2s ease;
+}
+
+#curves-sub-toolbar .curves-remove-btn:hover {
+    background: rgba(255, 70, 70) !important;
+    border-color: rgba(255, 90, 90, 0.55) !important;
+}
+
+#curves-sub-toolbar .curves-remove-btn:active {
+    transform: scale(0.96);
 }

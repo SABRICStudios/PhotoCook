@@ -70,9 +70,37 @@ window.PhotoCookColorGrading = (() => {
     let lastPreviewTime = 0;
     let wheelPointer = null;
 
-    // --------------------------------------------------
-    // INITIALIZATION
-    // --------------------------------------------------
+    let gradingHistoryActive = false;
+
+    function beginGradingHistory(label) {
+        if (gradingHistoryActive) return;
+
+        const history = window.PhotoCookHistory;
+
+        if (!history?.beginTransaction) return;
+
+        history.beginTransaction(label);
+        gradingHistoryActive = true;
+    }
+
+    function commitGradingHistory() {
+        if (!gradingHistoryActive) return;
+
+        gradingHistoryActive = false;
+
+        window.PhotoCookHistory?.commitTransaction();
+    }
+
+    function runGradingHistory(label, callback) {
+        const history = window.PhotoCookHistory;
+
+        if (history?.run) {
+            return history.run(label, callback);
+        }
+
+        return callback();
+    }
+
 
     function init(buttonId = 'grading', onChange = null) {
         if (initialized) return;
@@ -99,15 +127,47 @@ window.PhotoCookColorGrading = (() => {
             handleSelectionChanged
         );
 
+
+        window.addEventListener(
+            'photocook:selection:activeareachanged',
+            event => {
+                if (!targetLayer) return;
+                if (event.detail?.layer !== targetLayer) return;
+
+                cachedRegionLayer = null;
+                cachedRegionRevision = null;
+                cachedRegionRecord = null;
+
+                window.PhotoCookColorGradingProcessor?.invalidate(
+                    targetLayer
+                );
+
+                if (panel) {
+                    const record = getActiveRegionRecord();
+
+                    state = normalizeState(
+                        record?.grading,
+                        targetLayer.colorGrading
+                    );
+
+                    updateInterface();
+                }
+
+                window.PhotoCookInteraction?.redrawCanvas();
+            }
+        );
+
+
+        window.addEventListener(
+            'photocook:selection:areadeleting',
+            handleDeletedSelectionArea
+        );
+
         registerSelectionStateTool();
 
         initialized = true;
     }
-
-    // --------------------------------------------------
-    // PANEL
-    // --------------------------------------------------
-
+    
     function createPanel() {
         const element = document.createElement('div');
 
@@ -408,7 +468,11 @@ window.PhotoCookColorGrading = (() => {
             return;
         }
 
+        beginGradingHistory('Color Grading - Color Wheel');
+
         const wheel = event.currentTarget;
+
+        
 
         wheelPointer = {
             id: event.pointerId,
@@ -441,6 +505,7 @@ window.PhotoCookColorGrading = (() => {
         wheelPointer = null;
 
         finishInteraction();
+        commitGradingHistory();
     }
 
     function updateFromWheel(event, wheel) {
@@ -511,6 +576,8 @@ window.PhotoCookColorGrading = (() => {
 
         if (!changed) return;
 
+        beginGradingHistory('Color Grading - Keyboard');
+
         event.preventDefault();
 
         activeRange = range;
@@ -519,6 +586,7 @@ window.PhotoCookColorGrading = (() => {
         updateInterface();
         notifyChange();
         finishInteraction();
+        commitGradingHistory();
     }
 
     // --------------------------------------------------
@@ -631,6 +699,9 @@ window.PhotoCookColorGrading = (() => {
         const output = wrapper.querySelector('output');
 
         slider.addEventListener('input', () => {
+            beginGradingHistory(
+                `Color Grading - ${config.label}`
+            );
             const value = Number(slider.value);
 
             if (type === 'global') {
@@ -653,7 +724,25 @@ window.PhotoCookColorGrading = (() => {
             notifyChange();
         });
 
-        slider.addEventListener('change', finishInteraction);
+        slider.addEventListener('change', () => {
+            finishInteraction();
+            commitGradingHistory();
+        });
+
+        slider.addEventListener('pointerup', () => {
+            finishInteraction();
+            commitGradingHistory();
+        });
+
+        slider.addEventListener('pointercancel', () => {
+            finishInteraction();
+            commitGradingHistory();
+        });
+
+        slider.addEventListener('blur', () => {
+            finishInteraction();
+            commitGradingHistory();
+        });
 
         return wrapper;
     }
@@ -822,10 +911,6 @@ window.PhotoCookColorGrading = (() => {
             });
     }
 
-    // --------------------------------------------------
-    // SELECTION SUPPORT
-    // --------------------------------------------------
-
     function getActiveRegionRecord(create = false) {
         if (
             !targetLayer ||
@@ -836,9 +921,31 @@ window.PhotoCookColorGrading = (() => {
 
         const engine = window.PhotoCookSelectionEngine;
 
-        if (!engine?.getAdjustmentMask) return null;
+        if (!engine?.getSelectionInfo) return null;
 
-        const revision = engine.getRevision?.(targetLayer);
+        const info = engine.getSelectionInfo(targetLayer);
+
+        if (!info?.mask || !info.width || !info.height) {
+            return null;
+        }
+
+        // If a connected area is active, use only that area.
+        // Otherwise, use the complete selection.
+        const activeArea = engine.getActiveArea?.(targetLayer);
+
+        const mask = activeArea
+            ? engine.getActiveAreaMask?.(targetLayer)
+            : info.mask;
+
+        if (
+            !mask ||
+            mask.length !== info.width * info.height
+        ) {
+            return null;
+        }
+
+        const revision = info.revision ??
+            engine.getRevision?.(targetLayer);
 
         if (
             cachedRegionLayer === targetLayer &&
@@ -846,16 +953,6 @@ window.PhotoCookColorGrading = (() => {
             (cachedRegionRecord || !create)
         ) {
             return cachedRegionRecord;
-        }
-
-        const mask = engine.getAdjustmentMask(targetLayer);
-
-        if (!mask) {
-            cachedRegionLayer = targetLayer;
-            cachedRegionRevision = revision;
-            cachedRegionRecord = null;
-
-            return null;
         }
 
         const record = getRegionRecord(
@@ -870,6 +967,7 @@ window.PhotoCookColorGrading = (() => {
 
         return record;
     }
+
 
     function getRegionRecord(layer, mask, create = false) {
         if (!layer || !mask) return null;
@@ -900,6 +998,88 @@ window.PhotoCookColorGrading = (() => {
         }
 
         return record || null;
+    }
+
+    function handleDeletedSelectionArea(event) {
+        const detail = event.detail;
+        const layer = detail?.layer;
+        const deletedMask = detail?.mask;
+
+        if (
+            !layer ||
+            !deletedMask ||
+            !Array.isArray(layer.regionColorGrading)
+        ) {
+            return;
+        }
+
+        let changed = false;
+
+        for (
+            let i = layer.regionColorGrading.length - 1;
+            i >= 0;
+            i--
+        ) {
+            const record = layer.regionColorGrading[i];
+
+            if (
+                !record?.mask ||
+                record.mask.length !== deletedMask.length
+            ) {
+                continue;
+            }
+
+            const remainingMask = new Uint8Array(record.mask);
+            let remainingPixels = 0;
+            let removedPixels = false;
+
+            for (let p = 0; p < remainingMask.length; p++) {
+                if (
+                    deletedMask[p] > 0 &&
+                    remainingMask[p] > 0
+                ) {
+                    remainingMask[p] = 0;
+                    removedPixels = true;
+                }
+
+                if (remainingMask[p] > 0) {
+                    remainingPixels++;
+                }
+            }
+
+            if (!removedPixels) continue;
+
+            changed = true;
+
+            if (remainingPixels === 0) {
+                layer.regionColorGrading.splice(i, 1);
+            } else {
+                record.mask = remainingMask;
+            }
+        }
+
+        if (!changed) return;
+
+        if (cachedRegionLayer === layer) {
+            cachedRegionLayer = null;
+            cachedRegionRevision = null;
+            cachedRegionRecord = null;
+        }
+
+        window.PhotoCookColorGradingProcessor?.invalidate(layer);
+
+        if (targetLayer === layer && panel) {
+            const record = getActiveRegionRecord();
+
+            state = normalizeState(
+                record?.grading,
+                layer.colorGrading
+            );
+
+            updateInterface();
+        }
+
+        window.PhotoCookInteraction?.redrawCanvas();
     }
 
     function registerSelectionStateTool() {
@@ -977,6 +1157,7 @@ window.PhotoCookColorGrading = (() => {
         return result;
     }
 
+
     function handleSelectionChanged(event) {
         if (!targetLayer) return;
 
@@ -985,6 +1166,10 @@ window.PhotoCookColorGrading = (() => {
         cachedRegionLayer = null;
         cachedRegionRevision = null;
         cachedRegionRecord = null;
+
+        window.PhotoCookColorGradingProcessor?.invalidate(
+            targetLayer
+        );
 
         if (panel) {
             const record = getActiveRegionRecord();
@@ -1000,6 +1185,7 @@ window.PhotoCookColorGrading = (() => {
             window.PhotoCookInteraction?.redrawCanvas();
         }
     }
+
 
     // --------------------------------------------------
     // SAVING STATE
@@ -1023,48 +1209,46 @@ window.PhotoCookColorGrading = (() => {
         }
     }
 
-    // --------------------------------------------------
-    // RESET
-    // --------------------------------------------------
-
     function resetActiveRange() {
         if (activeControl !== 'range') return;
 
-        const key = RANGES[activeRange].key;
+        runGradingHistory('Reset Grading Range', () => {
+            const key = RANGES[activeRange].key;
 
-        state[key] = { ...DEFAULT_RANGE };
+            state[key] = { ...DEFAULT_RANGE };
 
-        saveState();
+            saveState();
 
-        updateInterface();
-        notifyChange();
-        finishInteraction();
+            updateInterface();
+            notifyChange();
+            finishInteraction();
+        });
     }
 
     function resetGlobal() {
-        state.global = { ...DEFAULT_GLOBAL };
+        runGradingHistory('Reset Global Grading', () => {
+            state.global = { ...DEFAULT_GLOBAL };
 
-        saveState();
+            saveState();
 
-        updateInterface();
-        notifyChange();
-        finishInteraction();
+            updateInterface();
+            notifyChange();
+            finishInteraction();
+        });
     }
 
     function resetAll() {
-        state = createDefaultState();
+        runGradingHistory('Reset All Color Grading', () => {
+            state = createDefaultState();
 
-        saveState();
+            saveState();
 
-        updateInterface();
-        notifyChange();
-        finishInteraction();
+            updateInterface();
+            notifyChange();
+            finishInteraction();
+        });
     }
-
-    // --------------------------------------------------
-    // PREVIEW & REDRAW
-    // --------------------------------------------------
-
+    
     function schedulePreviewRedraw() {
         if (pendingPreviewFrame !== null) return;
 
@@ -1201,10 +1385,6 @@ window.PhotoCookColorGrading = (() => {
 
         window.PhotoCookInteraction?.redrawCanvas();
     }
-
-    // --------------------------------------------------
-    // PUBLIC API
-    // --------------------------------------------------
 
     function getValues() {
         return normalizeState(state);

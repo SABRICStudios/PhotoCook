@@ -788,13 +788,46 @@ window.PhotoCookColorGradingProcessor = (() => {
                 renderSize.height
             );
         }
-
-        // STEP 2: Apply persistent regional grading.
+        
+        // STEP 2: Preserve and apply every saved regional grade.
         const regions = getValidRegions(
             layer,
             originalWidth,
             originalHeight
         );
+
+        for (const region of regions) {
+            const regionalState = cloneState(region.grading);
+
+            // Even an Original region must be composited.
+            // Otherwise global grading would leak into that region.
+            const regionalResult = hasChanges(regionalState)
+                ? renderPass(
+                    layer,
+                    workingSource,
+                    regionalState,
+                    renderSize.width,
+                    renderSize.height
+                )
+                : workingSource;
+
+            const maskCanvas = createRegionMaskCanvas(
+                region.mask,
+                originalWidth,
+                originalHeight,
+                renderSize.width,
+                renderSize.height
+            );
+
+            if (!maskCanvas) continue;
+
+            result = compositeRegion(
+                result,
+                regionalResult,
+                maskCanvas
+            );
+        }
+
 
         for (const region of regions) {
             const regionalState = cloneState(region.grading);
@@ -825,63 +858,6 @@ window.PhotoCookColorGradingProcessor = (() => {
                 maskCanvas
             );
         }
-
-        // STEP 3: Apply the currently active selection preview.
-        // The active selection is only previewed if it is not already
-        // represented by a saved regional grading record.
-        if (window.PhotoCookSelectionInteraction?.active) {
-            const activeMask = window.PhotoCookSelectionEngine
-                ?.getAdjustmentMask?.(layer);
-
-            if (
-                activeMask instanceof Uint8Array &&
-                activeMask.length === originalWidth * originalHeight
-            ) {
-                const alreadySaved = regions.some(region => {
-                    if (region.mask.length !== activeMask.length) {
-                        return false;
-                    }
-
-                    for (let i = 0; i < activeMask.length; i++) {
-                        if (region.mask[i] !== activeMask[i]) {
-                            return false;
-                        }
-                    }
-
-                    return true;
-                });
-
-                if (!alreadySaved && hasChanges(globalState)) {
-                    const maskCanvas = createRegionMaskCanvas(
-                        activeMask,
-                        originalWidth,
-                        originalHeight,
-                        renderSize.width,
-                        renderSize.height
-                    );
-
-                    if (maskCanvas) {
-                        // The current UI state is used as the active
-                        // selection preview. The saved global result
-                        // remains visible outside the selection.
-                        const activeResult = renderPass(
-                            layer,
-                            workingSource,
-                            globalState,
-                            renderSize.width,
-                            renderSize.height
-                        );
-
-                        result = compositeRegion(
-                            result,
-                            activeResult,
-                            maskCanvas
-                        );
-                    }
-                }
-            }
-        }
-
         return result;
     }
 

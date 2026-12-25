@@ -48,6 +48,7 @@ window.PhotoCookLayerManager = (() => {
         window.PhotoCookAdjustProcessor?.invalidate?.(layer);
         window.PhotoCookFilterProcessor?.invalidate?.(layer);
         window.PhotoCookColorGradingProcessor?.invalidate?.(layer);
+        window.PhotoCookCurvesProcessor?.invalidate?.(layer);
     }
 
     function clearLayerSelection(layer) {
@@ -104,6 +105,9 @@ window.PhotoCookLayerManager = (() => {
         // Canvas must always be the bottommost layer.
         imageLayers.unshift(canvasLayer);
 
+        canvasWidth = width;
+        canvasHeight = height;
+
         notifyLayersChanged();
 
         return canvasLayer;
@@ -115,7 +119,7 @@ window.PhotoCookLayerManager = (() => {
         );
     }
 
-    function addLayer(sourceImage, canvasWidth, canvasHeight) {
+    function addLayerInternal(sourceImage, canvasWidth, canvasHeight) {
         if (!sourceImage) return null;
 
         
@@ -187,6 +191,52 @@ window.PhotoCookLayerManager = (() => {
         notifyLayersChanged();
 
         return newLayer;
+    }
+
+    function addLayer(sourceImage, canvasWidth, canvasHeight) {
+        const history = window.PhotoCookHistory;
+
+        if (!history) {
+            return addLayerInternal(
+                sourceImage,
+                canvasWidth,
+                canvasHeight
+            );
+        }
+
+        const started = history.beginTransaction('Add Image');
+
+        if (!started) {
+            console.warn(
+                '[PhotoCook History] Could not start Add Image transaction. Another transaction is active.'
+            );
+
+            return addLayerInternal(
+                sourceImage,
+                canvasWidth,
+                canvasHeight
+            );
+        }
+
+        try {
+            const layer = addLayerInternal(
+                sourceImage,
+                canvasWidth,
+                canvasHeight
+            );
+
+            if (layer) {
+                history.commitTransaction();
+            } else {
+                history.cancelTransaction();
+            }
+
+            return layer;
+
+        } catch (error) {
+            history.cancelTransaction();
+            throw error;
+        }
     }
 
 
@@ -396,6 +446,60 @@ window.PhotoCookLayerManager = (() => {
         return textConfig;
     }
 
+    function duplicateLayer(targetLayer) {
+        if (
+            !targetLayer ||
+            targetLayer.isCanvas ||
+            !targetLayer.img ||
+            targetLayer.type === 'text' ||
+            targetLayer.isSectionImage
+        ) {
+            return null;
+        }
+
+        // Deselect existing layers.
+        imageLayers.forEach(layer => {
+            layer.isSelected = false;
+        });
+
+        // Create an independent copy of the layer's settings.
+        const duplicatedLayer = {
+            ...targetLayer,
+
+            id: 'image-copy-' + Date.now() + '-' + imageLayers.length,
+
+            x: targetLayer.x + 30,
+            y: targetLayer.y + 30,
+
+            isSelected: true,
+
+            handleBounds: null,
+            deleteBounds: null,
+            editBounds: null,
+            resizeBounds: null,
+            rotateBounds: null,
+
+            // Keep the same image sources, but independent editing settings.
+            adjustments: { ...(targetLayer.adjustments || {}) },
+            regionAdjustments: structuredClone(targetLayer.regionAdjustments || []),
+
+            filters: structuredClone(targetLayer.filters || []),
+            regionFilters: structuredClone(targetLayer.regionFilters || []),
+
+            colorGrading: { ...(targetLayer.colorGrading || {}) },
+            regionColorGrading: structuredClone(targetLayer.regionColorGrading || []),
+
+            imageRevision: 1,
+            filterRevision: 0
+        };
+
+        imageLayers.push(duplicatedLayer);
+
+        notifyLayersChanged();
+
+        return duplicatedLayer;
+    }
+
     function removeLayer(targetLayer) {
         if (!targetLayer || targetLayer.isCanvas) return false;
 
@@ -406,6 +510,39 @@ window.PhotoCookLayerManager = (() => {
         invalidateProcessors(targetLayer);
 
         imageLayers.splice(index, 1);
+        notifyLayersChanged();
+
+        return true;
+    }
+
+    function restoreLayers(restoredLayers) {
+        if (!Array.isArray(restoredLayers)) return false;
+
+        // Clean up layers that are being removed by the restoration.
+        imageLayers.forEach(layer => {
+            if (!restoredLayers.includes(layer)) {
+                clearLayerSelection(layer);
+                invalidateProcessors(layer);
+            }
+        });
+
+        // Restore the exact layer references and ordering.
+        imageLayers = [...restoredLayers];
+
+        // Restore the manager's internal canvas dimensions.
+        const canvasLayer = imageLayers.find(layer => layer.isCanvas);
+
+        if (canvasLayer) {
+            canvasWidth = canvasLayer.width || 0;
+            canvasHeight = canvasLayer.height || 0;
+        }
+
+        // Reset derived handles and invalidate cached processing.
+        imageLayers.forEach(layer => {
+            layer.handleBounds = null;
+            invalidateProcessors(layer);
+        });
+
         notifyLayersChanged();
 
         return true;
@@ -449,6 +586,8 @@ window.PhotoCookLayerManager = (() => {
     }
 
     function clearLayers() {
+        finishTextHistory();
+        
         imageLayers.forEach(layer => {
             clearLayerSelection(layer);
             invalidateProcessors(layer);
@@ -480,6 +619,8 @@ window.PhotoCookLayerManager = (() => {
         getWorkingImage,
         createWorkingImage,
         removeLayer,
+        duplicateLayer,
+        restoreLayers,
         clearLayers,
         notifyLayersChanged
     };

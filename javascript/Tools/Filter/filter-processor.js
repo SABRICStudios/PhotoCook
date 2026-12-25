@@ -220,6 +220,119 @@
         return Math.max(0, Math.min(255, value));
     }
 
+    const MASK_IDS = new WeakMap();
+    let nextMaskId = 1;
+
+    function getMaskId(mask) {
+        if (!mask || typeof mask !== "object") return 0;
+
+        let id = MASK_IDS.get(mask);
+
+        if (!id) {
+            id = nextMaskId++;
+            MASK_IDS.set(mask, id);
+        }
+
+        return id;
+    }
+
+    function resizeMask(mask, sourceWidth, sourceHeight, targetWidth, targetHeight) {
+        if (
+            sourceWidth === targetWidth &&
+            sourceHeight === targetHeight
+        ) {
+            return mask;
+        }
+
+        const resized = new Uint8Array(targetWidth * targetHeight);
+
+        for (let y = 0; y < targetHeight; y++) {
+            const sourceY = Math.min(
+                sourceHeight - 1,
+                Math.floor(y * sourceHeight / targetHeight)
+            );
+
+            for (let x = 0; x < targetWidth; x++) {
+                const sourceX = Math.min(
+                    sourceWidth - 1,
+                    Math.floor(x * sourceWidth / targetWidth)
+                );
+
+                resized[y * targetWidth + x] =
+                    mask[sourceY * sourceWidth + sourceX];
+            }
+        }
+
+        return resized;
+    }
+
+    function getGlobalExclusionMask(regions, width, height) {
+        const combined = new Uint8Array(width * height);
+        let hasMask = false;
+
+        for (const region of regions) {
+            if (
+                !region?.mask ||
+                !Number.isInteger(region.width) ||
+                !Number.isInteger(region.height) ||
+                region.width <= 0 ||
+                region.height <= 0 ||
+                region.mask.length !== region.width * region.height
+            ) {
+                continue;
+            }
+
+            const mask = resizeMask(
+                region.mask,
+                region.width,
+                region.height,
+                width,
+                height
+            );
+
+            for (let i = 0; i < combined.length; i++) {
+                if (mask[i] > combined[i]) {
+                    combined[i] = mask[i];
+                }
+            }
+
+            hasMask = true;
+        }
+
+        return hasMask ? combined : null;
+    }
+
+    function restoreExcludedPixels(
+        adjustedImageData,
+        originalImageData,
+        exclusionMask
+    ) {
+        if (!exclusionMask) return;
+
+        const output = adjustedImageData.data;
+        const original = originalImageData.data;
+
+        for (let pixel = 0; pixel < exclusionMask.length; pixel++) {
+            const amount = exclusionMask[pixel] / 255;
+
+            if (amount <= 0) continue;
+
+            const index = pixel * 4;
+            const keep = 1 - amount;
+
+            output[index] =
+                output[index] * keep + original[index] * amount;
+
+            output[index + 1] =
+                output[index + 1] * keep + original[index + 1] * amount;
+
+            output[index + 2] =
+                output[index + 2] * keep + original[index + 2] * amount;
+
+            // Leave alpha unchanged.
+        }
+    }
+
     function getFilterList(layer) {
         if (!layer) return [];
 
@@ -348,6 +461,7 @@
             intensity: region.intensity,
             width: region.width,
             height: region.height,
+            maskId: getMaskId(region.mask),
             maskLength: region.mask?.length || 0
         }));
 
@@ -402,7 +516,7 @@
                 height
             );
 
-            // Apply global filters to the complete image.
+            // STEP 1: Apply global filters to the image.
             let finalImageData = globalFilters.length
                 ? processImageData(originalImageData, globalFilters)
                 : new ImageData(
@@ -411,8 +525,21 @@
                     height
                 );
 
-            // Apply regional filters from the original image.
-            // This preserves the existing regional override behavior.
+            // STEP 2: Protect every saved regional area from global filters.
+            const exclusionMask = getGlobalExclusionMask(
+                regionFilters,
+                width,
+                height
+            );
+
+            if (exclusionMask) {
+                restoreExcludedPixels(
+                    finalImageData,
+                    originalImageData,
+                    exclusionMask
+                );
+            }
+
             for (const region of regionFilters) {
                 if (
                     !region ||

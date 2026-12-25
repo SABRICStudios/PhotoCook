@@ -5,11 +5,13 @@ window.PhotoCookAdjustProcessor = (() => {
 
    
     const KEYS = [
-        'Exposure', 'Brightness', 'Contrast', 'Highlights', 'Shadows', 'Whites', 'Blacks',
+        'Opacity', 'Exposure', 'Brightness', 'Contrast', 'Highlights', 'Shadows', 'Whites', 'Blacks',
         'Temperature', 'Tint', 'Saturation', 'Vibrance',
         'Sharpening', 'Clarity', 'Texture',
         'Dehaze', 'Fade', 'Vignette', 'Grain'
     ];
+
+    const COLOR_KEYS = KEYS.filter(name => name !== 'Opacity');
 
 
 
@@ -68,6 +70,125 @@ window.PhotoCookAdjustProcessor = (() => {
         return resized;
     }
 
+    function restoreExcludedPixels(
+        adjustedCanvas,
+        originalCanvas,
+        mask
+    ) {
+        if (!adjustedCanvas || !originalCanvas || !mask) {
+            return adjustedCanvas;
+        }
+
+        const width = adjustedCanvas.width;
+        const height = adjustedCanvas.height;
+
+        const adjustedContext = adjustedCanvas.getContext('2d', {
+            willReadFrequently: true
+        });
+
+        const originalContext = originalCanvas.getContext('2d', {
+            willReadFrequently: true
+        });
+
+        if (!adjustedContext || !originalContext) {
+            return adjustedCanvas;
+        }
+
+        const adjusted = adjustedContext.getImageData(
+            0, 0, width, height
+        );
+
+        const original = originalContext.getImageData(
+            0, 0, width, height
+        );
+
+        const output = adjusted.data;
+        const source = original.data;
+
+        for (let pixel = 0; pixel < mask.length; pixel++) {
+            const amount = mask[pixel] / 255;
+
+            if (amount <= 0) continue;
+
+            const index = pixel * 4;
+            const keep = 1 - amount;
+
+            // Restore original RGB but preserve global alpha/Opacity.
+            output[index] =
+                output[index] * keep + source[index] * amount;
+
+            output[index + 1] =
+                output[index + 1] * keep + source[index + 1] * amount;
+
+            output[index + 2] =
+                output[index + 2] * keep + source[index + 2] * amount;
+        }
+
+        adjustedContext.putImageData(adjusted, 0, 0);
+
+        return adjustedCanvas;
+    }
+
+    function getGlobalExclusionMask(layer, width, height) {
+        if (!layer || !width || !height) return null;
+
+        const combined = new Uint8Array(width * height);
+        let hasMask = false;
+
+        function mergeMask(mask, maskWidth = width, maskHeight = height) {
+            if (
+                !mask ||
+                mask.length !== maskWidth * maskHeight ||
+                maskWidth <= 0 ||
+                maskHeight <= 0
+            ) {
+                return;
+            }
+
+            const resized = resizeSelectionMask(
+                mask,
+                maskWidth,
+                maskHeight,
+                width,
+                height
+            );
+
+            for (let i = 0; i < combined.length; i++) {
+                if (resized[i] > combined[i]) {
+                    combined[i] = resized[i];
+                }
+            }
+
+            hasMask = true;
+        }
+
+        // Include the complete selection, even when Selection is closed.
+        const engine = window.PhotoCookSelectionEngine;
+
+        const selectionMask = engine?.getAdjustmentMask?.(layer);
+
+        if (selectionMask) {
+            mergeMask(selectionMask, width, height);
+        }
+
+        // Also include saved regional masks. These remain protected
+        // even if the live selection is later unavailable.
+        const regions = Array.isArray(layer.regionAdjustments)
+            ? layer.regionAdjustments
+            : [];
+
+        for (const region of regions) {
+            if (
+                region?.mask instanceof Uint8Array &&
+                region.mask.length === width * height
+            ) {
+                mergeMask(region.mask, width, height);
+            }
+        }
+
+        return hasMask ? combined : null;
+    }
+
     const maskIds = new WeakMap();
     let nextMaskId = 1;
 
@@ -112,6 +233,7 @@ window.PhotoCookAdjustProcessor = (() => {
         in vec2 vUV;
 
         uniform sampler2D uImage;
+        uniform float uOpacity;
         uniform float uExposure;
         uniform float uBrightness;
         uniform float uContrast;
@@ -313,8 +435,12 @@ window.PhotoCookAdjustProcessor = (() => {
                 color += vec3(noise * grain * 0.12 * max(0.0, grainMask));
             }
 
-            // Final output — preserve original transparency
-            outColor = vec4(clamp(color, 0.0, 1.0), src.a);
+            float opacity = clamp(uOpacity * 0.01, 0.0, 1.0);
+
+            outColor = vec4(
+                clamp(color, 0.0, 1.0),
+                src.a * opacity
+            );
 
 
 
@@ -463,7 +589,8 @@ window.PhotoCookAdjustProcessor = (() => {
         );
 
         KEYS.forEach(name => {
-            const value = Number(settings[name] ?? 0);
+            const defaultValue = name === 'Opacity' ? 100 : 0;
+            const value = Number(settings[name] ?? defaultValue);
 
             gl.uniform1f(
                 uniforms[name],
@@ -526,12 +653,20 @@ window.PhotoCookAdjustProcessor = (() => {
         // Global adjustments.
         const globalSettings = layer.adjustments || {};
 
-        const globalValues = KEYS.map(name => {
+        const globalValues = COLOR_KEYS.map(name => {
             const value = Number(globalSettings[name] ?? 0);
             return Number.isFinite(value) ? value : 0;
         });
 
         const hasGlobalAdjustments = globalValues.some(value => value !== 0);
+
+        const rawOpacity = Number(globalSettings.Opacity ?? 100);
+
+        const opacity = Number.isFinite(rawOpacity)
+            ? Math.max(0, Math.min(100, rawOpacity))
+            : 100;
+
+        const hasOpacityAdjustment = opacity !== 100;
 
         // Persistent regional adjustments.
         const regions = Array.isArray(layer.regionAdjustments)
@@ -549,7 +684,7 @@ window.PhotoCookAdjustProcessor = (() => {
         const regionKey = validRegions.map(region => {
             return [
                 getMaskId(region.mask),
-                KEYS.map(name => {
+                COLOR_KEYS.map(name => {
                     const hasOverride = Object.prototype.hasOwnProperty.call(
                         region.adjustments,
                         name
@@ -562,9 +697,16 @@ window.PhotoCookAdjustProcessor = (() => {
             ].join(':');
         }).join(';');
 
+        const selectionEngine = window.PhotoCookSelectionEngine;
+
+        const selectionRevision =
+            selectionEngine?.getRevision?.(layer) ?? 0;
+
         const key = [
             globalValues.join(','),
+            opacity,
             regionKey,
+            selectionRevision,
             layer.imageRevision || 0,
             renderWidth,
             renderHeight
@@ -580,7 +722,11 @@ window.PhotoCookAdjustProcessor = (() => {
             })
         );
 
-        if (!hasGlobalAdjustments && !hasRegionalAdjustments) {
+        if (
+            !hasGlobalAdjustments &&
+            !hasRegionalAdjustments &&
+            !hasOpacityAdjustment
+        ) {
             return image;
         }
 
@@ -603,38 +749,83 @@ window.PhotoCookAdjustProcessor = (() => {
 
         try {
 
-            // STEP 1: Apply global adjustments.
-            let finalResult;
+        // STEP 1: Create an untouched copy of the source image.
+        const originalCanvas = document.createElement('canvas');
 
-            if (hasGlobalAdjustments) {
-                finalResult = renderAdjustedImage(
-                    image,
-                    globalSettings,
-                    width,
-                    height,
-                    renderWidth,
-                    renderHeight
-                );
-            } else {
-                finalResult = document.createElement('canvas');
+        originalCanvas.width = renderWidth;
+        originalCanvas.height = renderHeight;
 
-                finalResult.width = renderWidth;
-                finalResult.height = renderHeight;
+        const originalContext = originalCanvas.getContext('2d', {
+            willReadFrequently: true
+        });
 
-                const originalContext = finalResult.getContext('2d');
+        if (!originalContext) {
+            throw new Error('Unable to create original image canvas.');
+        }
 
-                if (!originalContext) {
-                    throw new Error('Unable to create original image canvas.');
-                }
+        originalContext.drawImage(
+            image,
+            0,
+            0,
+            renderWidth,
+            renderHeight
+        );
 
-                originalContext.drawImage(
-                    image,
-                    0,
-                    0,
-                    renderWidth,
-                    renderHeight
-                );
+        // STEP 2: Apply global adjustments to the complete image.
+        let finalResult;
+
+        if (hasGlobalAdjustments || hasOpacityAdjustment) {
+            finalResult = renderAdjustedImage(
+                image,
+                globalSettings,
+                width,
+                height,
+                renderWidth,
+                renderHeight
+            );
+        } else {
+            finalResult = document.createElement('canvas');
+
+            finalResult.width = renderWidth;
+            finalResult.height = renderHeight;
+
+            const context = finalResult.getContext('2d');
+
+            if (!context) {
+                throw new Error('Unable to create adjustment canvas.');
             }
+
+            context.drawImage(
+                originalCanvas,
+                0,
+                0,
+                renderWidth,
+                renderHeight
+            );
+        }
+
+        // STEP 3: Protect every selected area from global color adjustments.
+        const exclusionMask = getGlobalExclusionMask(
+            layer,
+            width,
+            height
+        );
+
+        if (exclusionMask) {
+            const previewExclusionMask = resizeSelectionMask(
+                exclusionMask,
+                width,
+                height,
+                renderWidth,
+                renderHeight
+            );
+
+            restoreExcludedPixels(
+                finalResult,
+                originalCanvas,
+                previewExclusionMask
+            );
+        }
 
             // STEP 2: Apply each saved regional adjustment.
             const selectionProcessor = window.PhotoCookSelectionProcessor;
@@ -642,10 +833,11 @@ window.PhotoCookAdjustProcessor = (() => {
             for (const region of validRegions) {
                 const regionalSettings = {
                     ...globalSettings,
-                    ...region.adjustments
+                    ...region.adjustments,
+                    Opacity: opacity
                 };
-
-                const hasRegionalChanges = KEYS.some(name => {
+                
+                const hasRegionalChanges = COLOR_KEYS.some(name => {
                     return (
                         Object.prototype.hasOwnProperty.call(region.adjustments, name) &&
                         Number.isFinite(Number(region.adjustments[name]))

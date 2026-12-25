@@ -306,9 +306,29 @@ header{
 }
 
 
-
-
 /* end of canvas selection area */
+
+#basic_info{
+    color: white;
+    width: 95vw;
+    margin: auto;
+    padding-left: 5px;
+}
+
+#guide{
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 95vw;
+    background-color: #17161b;
+    border: 2px solid #29282d;
+    border-radius: 7px;
+    margin: auto;
+    margin-top: 5px;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
 
 
 /* feedback and suggestion area */

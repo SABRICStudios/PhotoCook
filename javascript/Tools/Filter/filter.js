@@ -31,7 +31,8 @@
     let intensity = 100;
     let customSelectedFilters = [];
     let customIntensity = 100;
-    let customPresetName = "";
+    let customPresetName = ""; 
+    let intensityHistoryActive = false;
 
     const $ = (selector, root = panel) =>
         root?.querySelector(selector);
@@ -70,25 +71,48 @@
     function finishIntensityPreview() {
         const layer = activeLayer || getLayer();
 
-        if (!layer || !layer.filterPreview) return;
+        if (layer?.filterPreview) {
+            layer.filterPreview = false;
+            Processor().invalidate(layer);
+            redraw();
+        }
 
-        layer.filterPreview = false;
+        if (intensityHistoryActive) {
+            intensityHistoryActive = false;
+            window.PhotoCookHistory?.commitTransaction();
+        }
+    }
 
-        Processor().invalidate(layer);
-        redraw();
+    function cancelIntensityPreview() {
+        const layer = activeLayer || getLayer();
+
+        if (layer?.filterPreview) {
+            layer.filterPreview = false;
+        }
+
+        if (intensityHistoryActive) {
+            intensityHistoryActive = false;
+            window.PhotoCookHistory?.cancelTransaction();
+        } else if (layer) {
+            Processor().invalidate(layer);
+            redraw();
+        }
     }
 
     let selectionRefreshBound = false;
 
     function handleSelectionChanged(event) {
         const changedLayer = event?.detail?.layer;
+
         if (!changedLayer) return;
 
-        const activeLayer = getLayer();
+        const layer = getLayer();
 
-        // Only refresh when the changed selection belongs to the active layer.
-        if (!activeLayer || activeLayer !== changedLayer) return;
+        if (!layer || layer !== changedLayer) return;
 
+        finishIntensityPreview();
+
+        Processor().invalidate(layer);
         redraw();
     }
 
@@ -98,6 +122,24 @@
         window.addEventListener(
             'photocook:selection:changed',
             handleSelectionChanged
+        );
+
+        window.addEventListener(
+            'photocook:selection:activeareachanged',
+            event => {
+                const changedLayer = event?.detail?.layer;
+                const layer = getLayer();
+
+                if (!changedLayer || changedLayer !== layer) return;
+                finishIntensityPreview();
+
+                Processor().invalidate(layer);
+                redraw();
+
+                if (panel?.classList.contains("open")) {
+                    render();
+                }
+            }
         );
 
         selectionRefreshBound = true;
@@ -114,11 +156,13 @@
 
 
     function getActiveRegionSelection(layer) {
-        const selectionOpen = Boolean(
-            window.PhotoCookSelectionInteraction?.active
-        );
+        if (!layer) return null;
 
-        if (!selectionOpen) return null;
+        // A saved selection is editable regionally only while
+        // the Selection tool is open.
+        if (!window.PhotoCookSelectionInteraction?.active) {
+            return null;
+        }
 
         const engine = window.PhotoCookSelectionEngine;
 
@@ -127,20 +171,31 @@
         const info = engine.getSelectionInfo(layer);
 
         if (
-            !info ||
-            !info.mask ||
+            !info?.mask ||
             !info.width ||
             !info.height
         ) {
             return null;
         }
 
+        const activeArea = engine.getActiveArea?.(layer);
+
+        // Active area takes priority. If none is active, use
+        // the complete selection.
+        const mask = activeArea
+            ? engine.getActiveAreaMask?.(layer)
+            : info.mask;
+
+        if (!mask || mask.length !== info.width * info.height) {
+            return null;
+        }
 
         return {
-            mask: new Uint8Array(info.mask),
+            mask: new Uint8Array(mask),
             width: info.width,
             height: info.height,
-            revision: info.revision
+            revision: info.revision,
+            areaId: activeArea?.id ?? null
         };
     }
 
@@ -177,7 +232,70 @@
         return null;
     }
 
-    // Clone filter data without sharing mutable arrays or objects.
+    // Remove only the deleted area's pixels from regional Filter masks.
+    function handleDeletedSelectionArea(event) {
+        const detail = event.detail;
+        const layer = detail?.layer;
+        const deletedMask = detail?.mask;
+
+        if (
+            !layer ||
+            !deletedMask ||
+            !Array.isArray(layer.regionFilters)
+        ) {
+            return;
+        }
+
+        let changed = false;
+
+        for (let i = layer.regionFilters.length - 1; i >= 0; i--) {
+            const region = layer.regionFilters[i];
+
+            if (
+                !region?.mask ||
+                region.mask.length !== deletedMask.length
+            ) {
+                continue;
+            }
+
+            const remainingMask = new Uint8Array(region.mask);
+            let remainingPixels = 0;
+            let removedPixels = false;
+
+            for (let p = 0; p < remainingMask.length; p++) {
+                if (deletedMask[p] > 0 && remainingMask[p] > 0) {
+                    remainingMask[p] = 0;
+                    removedPixels = true;
+                }
+
+                if (remainingMask[p] > 0) {
+                    remainingPixels++;
+                }
+            }
+
+            if (!removedPixels) continue;
+
+            changed = true;
+
+            if (remainingPixels === 0) {
+                layer.regionFilters.splice(i, 1);
+            } else {
+                region.mask = remainingMask;
+            }
+        }
+
+        if (!changed) return;
+
+        layer.filterPreview = false;
+        Processor().invalidate(layer);
+
+        if (activeLayer === layer && panel?.classList.contains("open")) {
+            render();
+        }
+
+        redraw();
+    }
+
     function cloneFilterData(value) {
         if (Array.isArray(value)) {
             return value.map(cloneFilterData);
@@ -357,47 +475,85 @@
 
 
     function applySingleFilter(name) {
+        finishIntensityPreview();
+
         if (!refreshLayer()) return;
 
-        activeLayer.filterPreview = false;
+        const layer = activeLayer;
 
-        if (name === "none") {
-            const selection = getActiveRegionSelection(activeLayer);
+        const performApply = () => {
+            layer.filterPreview = false;
 
-            if (selection) {
-                // Remove effects from the selected region only.
-                activeLayer.regionFilters =
-                    (activeLayer.regionFilters || []).filter(region => {
-                        return !(
-                            region.width === selection.width &&
-                            region.height === selection.height &&
-                            region.mask.length === selection.mask.length &&
-                            region.mask.every((value, index) =>
-                                value === selection.mask[index]
-                            )
-                        );
-                    });
+            if (name === "none") {
+                const selection = getActiveRegionSelection(layer);
+
+                if (selection) {
+                    if (!Array.isArray(layer.regionFilters)) {
+                        layer.regionFilters = [];
+                    }
+
+                    let region = findMatchingRegionFilter(
+                        layer,
+                        selection
+                    );
+
+                    // Keep a region record to protect this area
+                    // from global filters.
+                    if (!region) {
+                        region = {
+                            id: `region-filter-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                            mask: selection.mask,
+                            width: selection.width,
+                            height: selection.height,
+                            filters: [],
+                            activeFilter: "none",
+                            intensity: 100,
+                            adjustments: null,
+                            presetString: "none",
+                            activePresetId: null
+                        };
+
+                        layer.regionFilters.push(region);
+                    } else {
+                        region.filters = [];
+                        region.activeFilter = "none";
+                        region.intensity = 100;
+                        region.adjustments = null;
+                        region.presetString = "none";
+                        region.activePresetId = null;
+                    }
+
+                } else {
+                    layer.filters = [];
+                    layer.activeFilter = "none";
+                    layer.filterIntensity = 100;
+                    clearPresetAdjustments(layer);
+                }
 
             } else {
-                // Reset global filters only.
-                activeLayer.filters = [];
-                activeLayer.activeFilter = "none";
-                activeLayer.filterIntensity = 100;
-                clearPresetAdjustments(activeLayer);
+                applyFilterToCurrentTarget(
+                    layer,
+                    [name],
+                    intensity
+                );
             }
 
-        } else {
-            applyFilterToCurrentTarget(
-                activeLayer,
-                [name],
-                intensity
+            Processor().invalidate(layer);
+            redraw();
+        };
+
+        if (window.PhotoCookHistory) {
+            window.PhotoCookHistory.run(
+                `Apply ${name === "none" ? "Original" : name} filter`,
+                performApply
             );
+        } else {
+            performApply();
         }
 
-        Processor().invalidate(activeLayer);
-        redraw();
-
-        panel.querySelectorAll(".pc-filter-card[data-filter]").forEach(card => {
+        panel.querySelectorAll(
+            ".pc-filter-card[data-filter]"
+        ).forEach(card => {
             const selected = card.dataset.filter === name;
 
             card.classList.toggle("active", selected);
@@ -409,29 +565,44 @@
 
 
     function applyPreset(preset) {
+        finishIntensityPreview();
+
         if (!refreshLayer() || !preset) return;
 
-        applyFilterToCurrentTarget(
-            activeLayer,
-            preset.filters,
-            preset.intensity ?? 100,
-            preset
-        );
+        const layer = activeLayer;
 
-        const selection = getActiveRegionSelection(activeLayer);
-
-        if (selection) {
-            const region = findMatchingRegionFilter(
-                activeLayer,
-                selection
+        const performApply = () => {
+            applyFilterToCurrentTarget(
+                layer,
+                preset.filters,
+                preset.intensity ?? 100,
+                preset
             );
 
-            if (region) {
-                region.activePresetId = preset.id;
-                region.presetString = preset.name || "none";
+            const selection = getActiveRegionSelection(layer);
+
+            if (selection) {
+                const region = findMatchingRegionFilter(
+                    layer,
+                    selection
+                );
+
+                if (region) {
+                    region.activePresetId = preset.id;
+                    region.presetString = preset.name || "none";
+                }
+            } else {
+                layer.activePresetId = preset.id;
             }
+        };
+
+        if (window.PhotoCookHistory) {
+            window.PhotoCookHistory.run(
+                `Apply preset: ${preset.name}`,
+                performApply
+            );
         } else {
-            activeLayer.activePresetId = preset.id;
+            performApply();
         }
 
         closePanel();
@@ -472,14 +643,26 @@
             `;
         }
 
+        const selection = getActiveRegionSelection(activeLayer);
+
+        const activeRegion = selection
+            ? findMatchingRegionFilter(activeLayer, selection)
+            : null;
+
+        const filterState = activeRegion
+            ? {
+                filters: activeRegion.filters || [],
+                filterIntensity: activeRegion.intensity ?? 100
+            }
+            : activeLayer;
+
         const activeFilters = new Set(
-            Processor().getFilterList(activeLayer).map(item => item.name)
+            Processor().getFilterList(filterState).map(item => item.name)
         );
 
         const activeFilter = activeFilters.size
             ? null
             : "none";
-        const selection = getActiveRegionSelection(activeLayer);
 
         if (selection) {
             const region = findMatchingRegionFilter(activeLayer, selection);
@@ -940,36 +1123,51 @@
 
         if (event.target.id !== "pcFilterIntensity") return;
 
+        if (!refreshLayer()) return;
+
+        const layer = activeLayer;
+        const selection = getActiveRegionSelection(layer);
+
+        let region = null;
+
+        if (selection) {
+            region = findMatchingRegionFilter(layer, selection);
+
+            if (!region) return;
+        } else {
+            if (!Processor().getFilterList(layer).length) {
+                return;
+            }
+        }
+
+        // Begin only one transaction for the entire slider drag.
+        if (
+            window.PhotoCookHistory &&
+            !intensityHistoryActive
+        ) {
+            intensityHistoryActive =
+                window.PhotoCookHistory.beginTransaction(
+                    "Change filter intensity"
+                );
+
+            if (!intensityHistoryActive) return;
+        }
+
         intensity = Number(event.target.value);
 
         const value = $("#pcFilterIntensityValue");
         if (value) value.textContent = `${intensity}%`;
 
-        if (!refreshLayer()) return;
-
-        const selection = getActiveRegionSelection(activeLayer);
-
-        if (selection) {
-            const region = findMatchingRegionFilter(
-                activeLayer,
-                selection
-            );
-
-            if (!region) return;
-
+        if (region) {
             region.intensity = intensity;
         } else {
-            if (!Processor().getFilterList(activeLayer).length) {
-                return;
-            }
-
-            activeLayer.filterIntensity = intensity;
+            layer.filterIntensity = intensity;
         }
 
-        // Use a reduced-resolution preview while the slider is moving.
-        activeLayer.filterPreview = true;
+        // Reduced-resolution preview while moving the slider.
+        layer.filterPreview = true;
 
-        Processor().invalidate(activeLayer);
+        Processor().invalidate(layer);
         redraw();
     }
 
@@ -993,6 +1191,7 @@
 
         panel.dataset.filterEventsBound = "true";
         panel.addEventListener("click", handleClick);
+
         panel.addEventListener("pointerup", event => {
             if (event.target.id === "pcFilterIntensity") {
                 finishIntensityPreview();
@@ -1001,7 +1200,7 @@
 
         panel.addEventListener("pointercancel", event => {
             if (event.target.id === "pcFilterIntensity") {
-                finishIntensityPreview();
+                cancelIntensityPreview();
             }
         });
 
@@ -1027,6 +1226,12 @@
         }
         createPanel();
         bindSelectionEvents();
+
+        window.addEventListener(
+            "photocook:selection:areadeleting",
+            handleDeletedSelectionArea
+        );
+
         registerSelectionStateTool();
 
         const button = document.getElementById(buttonId + "Btn") ||

@@ -8,6 +8,24 @@ window.PhotoCookText = (() => {
     let editingLayer = null;
     let activeTab = 'basic';
     let draft = {};
+    let textHistoryActive = false;
+
+    function beginTextHistory() {
+        if (textHistoryActive || !editingLayer || !window.PhotoCookHistory) {
+            return;
+        }
+
+        textHistoryActive = window.PhotoCookHistory.beginTransaction(
+            'Edit text'
+        );
+    }
+
+    function finishTextHistory() {
+        if (!textHistoryActive) return;
+
+        textHistoryActive = false;
+        window.PhotoCookHistory?.commitTransaction();
+    }
 
     const FONTS = [
         'Arial', 'Inter', 'Roboto', 'Montserrat',
@@ -108,6 +126,9 @@ window.PhotoCookText = (() => {
         }
 
         if (editingLayer === layer) return;
+
+        finishTextHistory();
+
 
         editingLayer = layer;
         draft = { ...DEFAULTS, ...layer };
@@ -318,18 +339,25 @@ window.PhotoCookText = (() => {
     }
 
     function updateLive() {
-    if (!editingLayer || !editingLayer.isSelected) return;
+        if (!editingLayer || !editingLayer.isSelected) return;
+
+        // Capture the original layer state before changing its properties.
+        beginTextHistory();
 
         const properties = [
             'text', 'fontFamily', 'fontSize', 'isBold', 'isItalic', 'isUnderline',
-            'fill', 'strokeColor', 'strokeWidth', 'shadowEnabled', 'shadowColor', 'shadowOffsetX',
-            'shadowOffsetY', 'shadowBlur', 'shadowOpacity', 'glowEnabled',
-            'glowColor', 'glowIntensity', 'glowType','labelEnabled', 'labelPreset', 
-            'labelColor', 'labelColor2','labelPadding', 'labelRadius', 'labelOpacity',
-            'opacity','letterSpacing', 'lineSpacing', 'align'
+            'fill', 'strokeColor', 'strokeWidth', 'shadowEnabled', 'shadowColor',
+            'shadowOffsetX', 'shadowOffsetY', 'shadowBlur', 'shadowOpacity',
+            'glowEnabled', 'glowColor', 'glowIntensity', 'glowType',
+            'labelEnabled', 'labelPreset', 'labelColor', 'labelColor2',
+            'labelPadding', 'labelRadius', 'labelOpacity', 'opacity',
+            'letterSpacing', 'lineSpacing', 'align'
         ];
 
-        properties.forEach(key => editingLayer[key] = draft[key]);
+        properties.forEach(key => {
+            editingLayer[key] = draft[key];
+        });
+
         redraw();
     }
 
@@ -584,8 +612,10 @@ window.PhotoCookText = (() => {
         $('text-tb-close-btn').addEventListener('click', closeTextToolbar);
     }
 
-        function onLayerDeleted(layer) {
+    function onLayerDeleted(layer) {
         if (editingLayer !== layer) return;
+
+        finishTextHistory();
 
         editingLayer = null;
         draft = { ...DEFAULTS };
@@ -605,6 +635,8 @@ window.PhotoCookText = (() => {
     }
 
     function closeTextToolbar() {
+        finishTextHistory();
+
         textToolbarEl?.remove();
         textToolbarEl = null;
         editingLayer = null;

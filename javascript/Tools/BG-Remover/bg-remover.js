@@ -138,11 +138,6 @@ window.PhotoCookBGRemover = (() => {
                         Opacity <output id="bg-brush-opacity-value">100%</output>
                         <input id="bg-brush-opacity" type="range" min="0" max="100" value="100">
                     </label>
-
-                    <div class="bg-brush-history">
-                        <button id="bg-brush-undo" type="button">Undo</button>
-                        <button id="bg-brush-redo" type="button">Redo</button>
-                    </div>
                 </div>
             </div>
 
@@ -154,7 +149,7 @@ window.PhotoCookBGRemover = (() => {
 
         <div class="bg-tb-actions">
             <button id="bg-tb-reset" type="button">Reset</button>
-            <button id="bg-tb-cancel" type="button">Cancel</button>
+            <button id="bg-tb-cancel" type="button">Close</button>
             <button id="bg-tb-apply" type="button">Apply</button>
         </div>
         </div>
@@ -184,14 +179,6 @@ window.PhotoCookBGRemover = (() => {
                 output.textContent = input.value + (name === "size" ? "" : "%");
             });
         });
-
-        $("bg-brush-undo").addEventListener("click", () => {
-            if (PhotoCookBGBrush.undo()) updateBrushButtons();
-        });
-
-        $("bg-brush-redo").addEventListener("click", () => {
-            if (PhotoCookBGBrush.redo()) updateBrushButtons();
-        });
     }
 
     
@@ -216,31 +203,151 @@ function stopCanvasBrush() {
     window.PhotoCookInteraction?.setBGBrushEditing?.(false);
 }
 
-function startCanvasBrush() {
-    const brush = window.PhotoCookBGBrush;
-    const canvas = $("canvas");
+function cloneMask(data) {
+    if (!data) return null;
 
-    if (!brush || !canvas || !activeLayer || !pending) return;
+    return {
+        mask: new Uint8Array(data.mask),
+        width: data.width,
+        height: data.height
+    };
+}
 
-    if (!brushInitialized) {
-        brush.setMask(pending);
-        brushInitialized = true;
+function saveMaskToHistory(mask, label, beforeMask = null) {
+    if (!activeLayer) return false;
+
+    const layer = activeLayer;
+    const layers = window.PhotoCookLayerManager?.getLayers() || [];
+
+    if (!layers.includes(layer)) return false;
+
+    const save = () => {
+        if (mask) {
+            layer.bgMask = cloneMask(mask);
+        } else {
+            delete layer.bgMask;
+        }
+    };
+
+    if (window.PhotoCookHistory) {
+        const result = window.PhotoCookHistory.run(label, save);
+
+        if (result === false) {
+            if (beforeMask) {
+                pending = cloneMask(beforeMask);
+                window.PhotoCookBGBrush?.setMask(pending);
+                redrawPendingMask();
+            }
+
+            setStatus("Finish the current edit before changing the background mask.", null, true);
+            return false;
+        }
+    } else {
+        save();
     }
 
-    window.PhotoCookInteraction?.setBGBrushEditing?.(true);
-
-    brush.attach(canvas, maskData => {
-        pending = maskData;
-        resetPending = false;
-        updateBrushButtons();
-        updateButtons();
-        redrawPendingMask();
-    }, activeLayer);
-
-    $("bg-tb-brush-controls").hidden = false;
-    updateBrushButtons();
-    redrawPendingMask();
+    window.PhotoCookInteraction?.redrawCanvas?.();
+    return true;
 }
+
+    function refreshBrushFromLayer() {
+        if (!activeLayer) return;
+
+        const image = activeLayer.img;
+        const width = image.naturalWidth || image.width;
+        const height = image.naturalHeight || image.height;
+
+        const source = activeLayer.bgMask || {
+            mask: new Uint8Array(width * height).fill(255),
+            width,
+            height
+        };
+
+        pending = cloneMask(source);
+
+        // Reload the exact restored mask into the brush.
+        window.PhotoCookBGBrush?.setMask(pending);
+        brushInitialized = true;
+        resetPending = false;
+
+        // Make the restored layer mask authoritative.
+        window.PhotoCookEngine?.clearBGPreview();
+        window.PhotoCookEngine?.setBGPreview(activeLayer, pending);
+
+
+        updateButtons();
+    }
+
+    window.addEventListener("photocook:history:restored", () => {
+        if (!activeLayer || activeMode !== "manual") return;
+
+        refreshBrushFromLayer();
+    });
+
+    function startCanvasBrush() {
+        const brush = window.PhotoCookBGBrush;
+        const canvas = $("canvas");
+        const controls = $("bg-tb-brush-controls");
+
+        if (!brush || !canvas || !activeLayer || !pending) {
+            console.error("[PhotoCook BG] Manual brush initialization failed.", {
+                brushAvailable: !!brush,
+                canvasAvailable: !!canvas,
+                layerAvailable: !!activeLayer,
+                maskAvailable: !!pending
+            });
+            return;
+        }
+
+        // Show controls immediately.
+        controls.hidden = false;
+
+        if (!brushInitialized) {
+            brush.setMask(pending);
+            brushInitialized = true;
+        }
+
+        window.PhotoCookInteraction?.setBGBrushEditing?.(true);
+
+        try {
+            brush.attach(
+                canvas,
+                maskData => {
+                    pending = cloneMask(maskData);
+                    updateButtons();
+                    redrawPendingMask();
+                },
+                activeLayer,
+                stroke => {
+                    pending = cloneMask(stroke.after);
+
+                    const beforeMask = {
+                        mask: new Uint8Array(stroke.before),
+                        width: stroke.after.width,
+                        height: stroke.after.height
+                    };
+
+                    const saved = saveMaskToHistory(
+                        stroke.after,
+                        "Background brush stroke",
+                        beforeMask
+                    );
+
+                    if (saved) {
+
+                        updateButtons();
+                    }
+                }
+            );
+
+            redrawPendingMask();
+
+        } catch (error) {
+            console.error("[PhotoCook BG] Manual brush attachment failed:", error);
+            setStatus(error.message || "Unable to initialize manual brush.", null, true);
+            window.PhotoCookInteraction?.setBGBrushEditing?.(false);
+        }
+    }
 
 function discardPendingPreview() {
     cancelPreviewFrame();
@@ -411,12 +518,6 @@ function initManualDragging() {
         $("bg-tb-placeholder").hidden = true;
     }
 
-        function updateBrushButtons() {
-        const brush = window.PhotoCookBGBrush;
-        $("bg-brush-undo").disabled = !brush?.canUndo();
-        $("bg-brush-redo").disabled = !brush?.canRedo();
-    }
-
     function updateBrushMode(mode) {
         const brush = window.PhotoCookBGBrush;
         brush.configure({ mode });
@@ -462,7 +563,6 @@ function initializeBrush() {
     brushInitialized = true;
 
     updateBrushMode("erase");
-    updateBrushButtons();
 
     if (activeMode === "manual") {
         startCanvasBrush();
@@ -603,12 +703,22 @@ function initializeBrush() {
                 result.height
             );
 
-            // Store independent mask data, never modify the original image.
             pending = {
                 mask: new Uint8Array(result.mask),
                 width: result.width,
                 height: result.height
             };
+
+            const previousMask = cloneMask(layer.bgMask);
+
+            if (!saveMaskToHistory(
+                pending,
+                "AI background removal",
+                previousMask
+            )) {
+                pending = previousMask;
+                throw new Error("Unable to save AI background removal to history.");
+            }
 
             showPreview(layer.img, pending);
             initializeBrush();
@@ -628,59 +738,62 @@ function initializeBrush() {
     }
 
 
-function apply() {
-    if (processing || !activeLayer || (!pending && !resetPending)) return;
+    function apply() {
+        if (processing || !activeLayer) return;
 
-    const layers = window.PhotoCookLayerManager?.getLayers() || [];
+        const layers = window.PhotoCookLayerManager?.getLayers() || [];
 
-    if (!layers.includes(activeLayer)) {
-        setStatus("The selected layer no longer exists.", null, true);
-        return;
+        if (!layers.includes(activeLayer)) {
+            setStatus("The selected layer no longer exists.", null, true);
+            return;
+        }
+
+        close();
     }
 
-    // Get the latest brush mask, including Undo/Redo changes.
-    if (activeMode === "manual" && brushInitialized && pending) {
-        pending = window.PhotoCookBGBrush?.getMask() || pending;
-    }
+    function reset() {
+        if (processing || !activeLayer) return;
 
-    // Commit only when Apply is pressed.
-    if (resetPending && !pending) {
-        delete activeLayer.bgMask;
-    } else if (pending) {
-        activeLayer.bgMask = {
-            mask: new Uint8Array(pending.mask),
-            width: pending.width,
-            height: pending.height
+        const image = activeLayer.img;
+        const width = image.naturalWidth || image.width;
+        const height = image.naturalHeight || image.height;
+
+        if (!width || !height) {
+            setStatus("Invalid image dimensions.", null, true);
+            return;
+        }
+
+        const previousMask = cloneMask(activeLayer.bgMask);
+
+        pending = {
+            mask: new Uint8Array(width * height).fill(255),
+            width,
+            height
         };
+
+        if (!saveMaskToHistory(
+            null,
+            "Reset background mask",
+            previousMask
+        )) {
+            return;
+        }
+
+        window.PhotoCookBGBrush?.setMask(pending);
+        brushInitialized = true;
+        resetPending = false;
+
+        clearPreview();
+
+        if (activeMode === "manual") {
+            startCanvasBrush();
+        } else {
+            $("bg-tb-brush-controls").hidden = true;
+        }
+
+        setStatus("Background mask reset.");
+        updateButtons();
     }
-
-    close();
-    window.PhotoCookInteraction?.redrawCanvas?.();
-}
-
-
-
-function reset() {
-    if (processing || !activeLayer) return;
-
-    discardPendingPreview();
-    window.PhotoCookBGBrush?.destroy();
-
-    pending = null;
-    brushInitialized = false;
-    resetPending = true;
-
-    clearPreview();
-    $("bg-tb-brush-controls").hidden = true;
-
-    if (activeMode === "manual") {
-        ensureManualMask();
-        startCanvasBrush();
-    }
-
-    setStatus("Mask reset. Click Apply to save or Cancel to discard.");
-    updateButtons();
-}
 
 
     function init(buttonId = "bg-remover") {

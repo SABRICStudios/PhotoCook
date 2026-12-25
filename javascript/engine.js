@@ -6,19 +6,39 @@ window.PhotoCookEngine = (() => {
     let ctxRef = null;
 
     const bgRenderCache = new WeakMap();
+    function invalidateBGRenderCache(layer) {
+        if (layer) {
+            bgRenderCache.delete(layer);
+        }
+    }
         let bgPreviewLayer = null;
         let bgPreviewMask = null;
         let bgPreviewRevision = 0;
 
-        function setBGPreview(layer, maskData) { 
-            bgPreviewLayer = layer || null;
-            bgPreviewMask = maskData || null;
-            bgPreviewRevision++;
-
-            window.PhotoCookInteraction?.redrawCanvas?.();
+    function setBGPreview(layer, maskData) {
+        if (bgPreviewLayer) {
+            invalidateBGRenderCache(bgPreviewLayer);
         }
 
+        bgPreviewLayer = layer || null;
+        bgPreviewMask = maskData
+            ? {
+                mask: new Uint8Array(maskData.mask),
+                width: maskData.width,
+                height: maskData.height
+            }
+            : null;
+
+        bgPreviewRevision++;
+
+        invalidateBGRenderCache(bgPreviewLayer);
+
+        window.PhotoCookInteraction?.redrawCanvas?.();
+    }
+
         function clearBGPreview() {
+            invalidateBGRenderCache(bgPreviewLayer);
+
             bgPreviewLayer = null;
             bgPreviewMask = null;
             bgPreviewRevision++;
@@ -922,30 +942,33 @@ window.PhotoCookEngine = (() => {
                 layer.img
             );
 
-            // 2. Filters
+
             const filteredImage = runProcessor(
                 'Filters',
                 image => window.PhotoCookFilterProcessor?.getProcessedImage?.(layer, image),
                 adjustedImage
             );
 
-            // 3. Color Grading
             const gradedImage = runProcessor(
                 'Color Grading',
                 image => window.PhotoCookColorGradingProcessor?.getProcessedImage?.(layer, image),
                 filteredImage
             );
 
-            // 4. Background Mask
-            let finalImage = gradedImage;
+            const curvedImage = runProcessor(
+                'Curves',
+                image => window.PhotoCookCurvesProcessor?.getProcessedImage?.(layer, image),
+                gradedImage
+            );
+
+            let finalImage = curvedImage;
 
             try {
-                finalImage = getMaskedImage(layer, gradedImage) || gradedImage;
+                finalImage = getMaskedImage(layer, curvedImage) || curvedImage;
             } catch (error) {
                 console.error('[PhotoCook BG] Mask rendering failed:', error);
-                finalImage = gradedImage;
+                finalImage = curvedImage;
             }
-
             const canvasFilters = [
                 layer.filterString,
                 layer.filterPresetString
@@ -1004,6 +1027,7 @@ window.PhotoCookEngine = (() => {
         window.PhotoCookAdjustProcessor?.invalidate?.(layer);
         window.PhotoCookFilterProcessor?.invalidate?.(layer);
         window.PhotoCookColorGradingProcessor?.invalidate?.(layer);
+        window.PhotoCookCurvesProcessor?.invalidate?.(layer);
 
         layer.width = oldWidth * scaleX;
         layer.height = oldHeight * scaleY; 

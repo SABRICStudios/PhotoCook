@@ -25,6 +25,24 @@ window.PhotoCookCanvas = (() => {
         window.PhotoCookLayers?.refresh?.();
     }
 
+    function beginCanvasHistory(label) {
+        window.PhotoCookHistory?.beginTransaction?.(label);
+    }
+
+    function commitCanvasHistory() {
+        window.PhotoCookHistory?.commitTransaction?.();
+    }
+
+    function runCanvasHistory(label, callback) {
+        const history = window.PhotoCookHistory;
+
+        if (history?.run) {
+            return history.run(label, callback);
+        }
+
+        return callback();
+    }
+
     function getConfig() {
         const layer = getCanvasLayer();
 
@@ -926,41 +944,43 @@ window.PhotoCookCanvas = (() => {
                     return;
                 }
 
-                // Remove any previous image layer assigned to this section.
-                const existingLayers = layerManager.getLayers() || [];
+                               runCanvasHistory('Canvas: Replace section image', () => {
+                    // Remove previous image layers assigned to this section.
+                    const existingLayers = layerManager.getLayers() || [];
 
-                existingLayers
-                    .filter(layer =>
-                        layer.isSectionImage &&
-                        String(layer.sectionId) === String(sectionId)
-                    )
-                    .forEach(layer => layerManager.removeLayer(layer));
+                    existingLayers
+                        .filter(layer =>
+                            layer.isSectionImage &&
+                            String(layer.sectionId) === String(sectionId)
+                        )
+                        .forEach(layer => layerManager.removeLayer(layer));
 
-                // Keep a normal fill underneath the image layer.
-                // The uploaded image itself is now a separate editable layer.
-                currentConfig.sections[sectionIndex].fill = {
-                    type: 'solid',
-                    color: '#ffffff'
-                };
+                    // Keep a normal fill underneath the image layer.
+                    currentConfig.sections[sectionIndex].fill = {
+                        type: 'solid',
+                        color: '#ffffff'
+                    };
 
-                updateBackground(currentConfig);
+                    updateBackground(currentConfig);
 
-                const newLayer = layerManager.addSectionImageLayer(
-                    image,
-                    canvas.width,
-                    canvas.height,
-                    sectionId,
-                    sectionRect,
-                    fit
-                );
+                    const newLayer = layerManager.addSectionImageLayer(
+                        image,
+                        canvas.width,
+                        canvas.height,
+                        sectionId,
+                        sectionRect,
+                        fit
+                    );
 
-                if (!newLayer) {
-                    console.error('[PhotoCook Canvas] Could not add section image layer.');
-                    return;
-                }
+                    if (!newLayer) {
+                        throw new Error(
+                            'Could not add the preset section image layer.'
+                        );
+                    }
 
-                refreshCanvas();
-                renderPresetSectionEditor();
+                    refreshCanvas();
+                    renderPresetSectionEditor();
+                });
             };
 
             image.onerror = () => {
@@ -1012,13 +1032,17 @@ window.PhotoCookCanvas = (() => {
             const image = new Image();
 
             image.onload = () => {
-                updateBackground({
-                    type: 'image',
-                    image,
-                    fit: 'cover'
-                });
+                runCanvasHistory('Canvas: Replace background image', () => {
+                    updateBackground({
+                        type: 'image',
+                        image,
+                        fit: 'cover'
+                    });
 
-                panel.querySelector('#pc-canvas-image-settings').hidden = false;
+                    panel.querySelector(
+                        '#pc-canvas-image-settings'
+                    ).hidden = false;
+                });
             };
 
             image.onerror = () => {
@@ -1690,6 +1714,50 @@ window.PhotoCookCanvas = (() => {
 
                 showView('home');
             });
+
+        // ----------------------------------------
+        // CENTRALIZED UNDO / REDO
+        // ----------------------------------------
+
+        // Start a transaction before a control changes the canvas.
+        panel.addEventListener('pointerdown', event => {
+            const control = event.target.closest(
+                'button, input:not([type="file"])'
+            );
+
+            if (!control || !panel.contains(control)) return;
+
+            beginCanvasHistory('Canvas Studio');
+        });
+
+        // Also support keyboard interaction.
+        panel.addEventListener('keydown', event => {
+            const control = event.target.closest(
+                'button, input:not([type="file"])'
+            );
+
+            if (!control || !panel.contains(control)) return;
+
+            beginCanvasHistory('Canvas Studio');
+        });
+
+        // Buttons finish their transaction after their click handler.
+        panel.addEventListener('click', event => {
+            if (event.target.closest('button')) {
+                commitCanvasHistory();
+            }
+        });
+
+        // Sliders and color inputs finish after their final value changes.
+        panel.addEventListener('change', event => {
+            if (
+                event.target.matches(
+                    'input:not([type="file"])'
+                )
+            ) {
+                commitCanvasHistory();
+            }
+        });
     }
 
     function updateBackgroundInfo() {

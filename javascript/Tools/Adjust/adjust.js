@@ -5,13 +5,14 @@ window.PhotoCookAdjust = (() => {
     'use strict';
 
     const GROUPS = {
-        Light: ['Exposure', 'Brightness', 'Contrast', 'Highlights', 'Shadows', 'Whites', 'Blacks'],
+        Light: ['Opacity', 'Exposure', 'Brightness', 'Contrast', 'Highlights', 'Shadows', 'Whites', 'Blacks'],
         Color: ['Temperature', 'Tint', 'Saturation', 'Vibrance'],
         Details: ['Sharpening', 'Clarity', 'Texture'],
         Effects: ['Dehaze', 'Fade', 'Vignette', 'Grain']
     };
 
     const RANGES = {
+        Opacity: { min: 0, max: 100, step: 1 },
         Exposure: { min: -5, max: 5, step: 0.1 },
         Brightness: { min: -100, max: 100, step: 1 },
         Contrast: { min: -100, max: 100, step: 1 },
@@ -33,12 +34,15 @@ window.PhotoCookAdjust = (() => {
     };
 
     const DEFAULTS = Object.fromEntries(
-        Object.keys(RANGES).map(key => [key, 0])
+        Object.keys(RANGES).map(key => [
+            key,
+            key === 'Opacity' ? 100 : 0
+        ])
     );
 
     let values = { ...DEFAULTS };
     let activeGroup = 'Light';
-    let activeAdjustment = 'Exposure';
+    let activeAdjustment = 'Opacity';
     let panel = null;
     let initialized = false;
     let onChangeCallback = null;
@@ -47,6 +51,7 @@ window.PhotoCookAdjust = (() => {
     let cachedRegionRevision = null;
     let cachedRegionRecord = null;
     let redrawScheduled = false;
+    let adjustHistoryActive = false;
 
     function init(buttonId = 'adjust', onChange = null) {
         if (initialized) return;
@@ -99,9 +104,86 @@ window.PhotoCookAdjust = (() => {
             }
         });
 
+        window.addEventListener(
+            'photocook:selection:activeareachanged',
+            event => {
+                if (!targetLayer) return;
+                if (event.detail?.layer !== targetLayer) return;
+
+                // The selected area has changed, so the previous
+                // region record must not be reused.
+                cachedRegionLayer = null;
+                cachedRegionRevision = null;
+                cachedRegionRecord = null;
+
+                window.PhotoCookAdjustProcessor?.invalidate(targetLayer);
+
+                if (panel) {
+                    const globalAdjustments = {
+                        ...(targetLayer.adjustments || {})
+                    };
+
+                    const regionRecord = getActiveRegionRecord();
+
+                    values = {
+                        ...DEFAULTS,
+                        ...globalAdjustments,
+                        ...(regionRecord?.adjustments || {})
+                    };
+
+                    updateSlider();
+                    renderOptions();
+                    notifyChange();
+                } else {
+                    window.PhotoCookInteraction?.redrawCanvas();
+                }
+            }
+        );
+
+        window.addEventListener(
+            'photocook:selection:areadeleting',
+            event => {
+                const { layer, mask } = event.detail || {};
+
+                if (!layer || !mask) return;
+
+                removeDeletedAreaRegionalAdjustments(layer, mask);
+
+                if (targetLayer === layer) {
+                    cachedRegionLayer = null;
+                    cachedRegionRevision = null;
+                    cachedRegionRecord = null;
+                }
+
+                window.PhotoCookInteraction?.redrawCanvas();
+            }
+        );
+
         registerSelectionStateTool();
 
         initialized = true;
+    }
+
+    function beginAdjustHistory() {
+        if (adjustHistoryActive) return true;
+
+        const history = window.PhotoCookHistory;
+
+        if (!history) return false;
+
+        adjustHistoryActive = history.beginTransaction(
+            'Adjust image'
+        );
+
+        return adjustHistoryActive;
+    }
+
+    function finishAdjustHistory() {
+        if (!adjustHistoryActive) return;
+
+        adjustHistoryActive = false;
+
+        window.PhotoCookHistory?.commitTransaction();
     }
 
     function createPanel() {
@@ -140,12 +222,17 @@ window.PhotoCookAdjust = (() => {
         const slider = panel.querySelector('#adjust-active-slider');
 
         slider.addEventListener('input', () => {
-            if (targetLayer) {
-                window.PhotoCookAdjustProcessor?.setPreviewMode(
-                    targetLayer,
-                    true
-                );
+            if (!targetLayer) return;
+
+            // Start one transaction for the entire slider interaction.
+            if (window.PhotoCookHistory && !adjustHistoryActive) {
+                if (!beginAdjustHistory()) return;
             }
+
+            window.PhotoCookAdjustProcessor?.setPreviewMode(
+                targetLayer,
+                true
+            );
 
             values[activeAdjustment] = Number(slider.value);
 
@@ -160,14 +247,16 @@ window.PhotoCookAdjust = (() => {
         slider.addEventListener('change', () => {
             if (!targetLayer) return;
 
-            // Slider released: restore full-resolution rendering.
             window.PhotoCookAdjustProcessor?.setPreviewMode(
                 targetLayer,
                 false
             );
 
+            finishAdjustHistory();
+
             notifyChange();
         });
+
         setupHorizontalDrag(panel.querySelector('.adjust-tabs'));
         setupHorizontalDrag(panel.querySelector('.adjust-options'));
 
@@ -251,29 +340,41 @@ window.PhotoCookAdjust = (() => {
 
     function formatValue(name, value) {
         if (name === 'Exposure') return Number(value).toFixed(1);
+        if (name === 'Opacity') return `${Math.round(value)}%`;
         return String(Math.round(value));
     }
 
     function getActiveRegionMask() {
         if (!targetLayer) return null;
 
-        return window.PhotoCookSelectionEngine?.getAdjustmentMask(targetLayer) || null;
+        const engine = window.PhotoCookSelectionEngine;
+
+        // Prefer the individually selected connected area.
+        const activeAreaMask = engine?.getActiveAreaMask?.(targetLayer);
+
+        if (activeAreaMask) return activeAreaMask;
+
+        // Preserve the existing whole-selection behavior when no area is active.
+        return engine?.getAdjustmentMask?.(targetLayer) || null;
     }
 
     function getActiveRegionRecord(create = false) {
-        if (
-            !targetLayer ||
-            !window.PhotoCookSelectionInteraction?.active
-        ) {
+        if (!targetLayer) return null;
+
+        // Regional editing is allowed only while Selection is open.
+        if (!window.PhotoCookSelectionInteraction?.active) {
             return null;
         }
 
         const engine = window.PhotoCookSelectionEngine;
-        if (!engine?.getAdjustmentMask) return null;
+
+        if (!engine) return null;
 
         const revision = engine.getRevision?.(targetLayer);
+        const activeArea = engine.getActiveArea?.(targetLayer);
 
-        // Reuse the existing record if the selection has not changed.
+        // Reuse the cached record only if the selection and active area
+        // have not changed.
         if (
             revision !== undefined &&
             cachedRegionLayer === targetLayer &&
@@ -283,7 +384,10 @@ window.PhotoCookAdjust = (() => {
             return cachedRegionRecord;
         }
 
-        const mask = engine.getAdjustmentMask(targetLayer);
+        const mask = activeArea
+            ? engine.getActiveAreaMask?.(targetLayer)
+            : engine.getAdjustmentMask?.(targetLayer);
+
         if (!mask) {
             cachedRegionLayer = targetLayer;
             cachedRegionRevision = revision;
@@ -332,7 +436,52 @@ window.PhotoCookAdjust = (() => {
         return record || null;
     }
 
-    // Register Adjust with the Selection Engine's shared state-swap system.
+    function removeDeletedAreaRegionalAdjustments(layer, deletedMask) {
+        if (
+            !layer ||
+            !deletedMask ||
+            !Array.isArray(layer.regionAdjustments)
+        ) {
+            return;
+        }
+
+        layer.regionAdjustments = layer.regionAdjustments.filter(record => {
+            if (
+                !record?.mask ||
+                record.mask.length !== deletedMask.length
+            ) {
+                return true;
+            }
+
+            const remainingMask = new Uint8Array(record.mask.length);
+            let hasRemainingPixels = false;
+
+            for (let i = 0; i < record.mask.length; i++) {
+                remainingMask[i] = Math.max(
+                    0,
+                    record.mask[i] - deletedMask[i]
+                );
+
+                if (remainingMask[i] > 0) {
+                    hasRemainingPixels = true;
+                }
+            }
+
+            if (!hasRemainingPixels) {
+                return false;
+            }
+
+            record.mask = remainingMask;
+            return true;
+        });
+
+        cachedRegionLayer = null;
+        cachedRegionRevision = null;
+        cachedRegionRecord = null;
+
+        window.PhotoCookAdjustProcessor?.invalidate(layer);
+    }
+
     function registerSelectionStateTool() {
         const engine = window.PhotoCookSelectionEngine;
 
@@ -365,7 +514,7 @@ window.PhotoCookAdjust = (() => {
                 // inherits global settings, so there is nothing to swap.
                 if (!record) return true;
 
-                const keys = Object.keys(RANGES);
+                const keys = Object.keys(RANGES).filter(key => key !== 'Opacity');
 
                 // Capture the previous global state.
                 const previousGlobal = {};
@@ -414,10 +563,69 @@ window.PhotoCookAdjust = (() => {
         });
     }
 
+    function freezeRegionalAdjustments(layer) {
+        if (!layer) return;
+
+        const regions = Array.isArray(layer.regionAdjustments)
+            ? layer.regionAdjustments
+            : [];
+
+        const globalSettings = layer.adjustments || {};
+
+        const keys = Object.keys(RANGES).filter(
+            key => key !== 'Opacity'
+        );
+
+        for (const region of regions) {
+            if (!region?.adjustments) {
+                region.adjustments = {};
+            }
+
+            for (const key of keys) {
+                if (
+                    !Object.prototype.hasOwnProperty.call(
+                        region.adjustments,
+                        key
+                    )
+                ) {
+                    const value = Number(
+                        globalSettings[key] ?? DEFAULTS[key]
+                    );
+
+                    region.adjustments[key] = Number.isFinite(value)
+                        ? value
+                        : DEFAULTS[key];
+                }
+            }
+        }
+    }
+
     function saveAdjustments(changes) {
-        if (!targetLayer || !targetLayer.img || targetLayer.type === 'text') {
+        if (
+            !targetLayer ||
+            !targetLayer.img ||
+            targetLayer.type === 'text'
+        ) {
             return;
         }
+
+        changes = { ...changes };
+
+        const hasRegionalTarget = Boolean(
+            window.PhotoCookSelectionInteraction?.active
+        );
+
+        // Opacity always belongs to the entire image layer.
+        if (Object.prototype.hasOwnProperty.call(changes, 'Opacity')) {
+            targetLayer.adjustments = {
+                ...(targetLayer.adjustments || {}),
+                Opacity: changes.Opacity
+            };
+
+            delete changes.Opacity;
+        }
+
+        if (!Object.keys(changes).length) return;
 
         const record = getActiveRegionRecord(true);
 
@@ -426,33 +634,49 @@ window.PhotoCookAdjust = (() => {
                 ...(record.adjustments || {}),
                 ...changes
             };
+        } else {
+            // Before changing global settings, freeze the existing
+            // selected areas at their previous effective values.
+            if (!hasRegionalTarget) {
+                freezeRegionalAdjustments(targetLayer);
+            }
 
-            return;
+            targetLayer.adjustments = {
+                ...(targetLayer.adjustments || {}),
+                ...changes
+            };
         }
-
-        targetLayer.adjustments = {
-            ...(targetLayer.adjustments || {}),
-            ...changes
-        };
     }
 
     function resetActive() {
-        values[activeAdjustment] = DEFAULTS[activeAdjustment];
+        if (!targetLayer) return;
 
-        saveAdjustments({
-            [activeAdjustment]: values[activeAdjustment]
-        });
+        const performReset = () => {
+            values[activeAdjustment] = DEFAULTS[activeAdjustment];
 
-        updateSlider();
-        notifyChange();
+            saveAdjustments({
+                [activeAdjustment]: values[activeAdjustment]
+            });
+
+            updateSlider();
+            notifyChange();
+        };
+
+        if (window.PhotoCookHistory) {
+            window.PhotoCookHistory.run(
+                `Reset ${activeAdjustment}`,
+                performReset
+            );
+        } else {
+            performReset();
+        }
     }
 
     function resetAll() {
         if (!targetLayer) return;
 
+        const performReset = () => {
             const record = getActiveRegionRecord();
-
-            if (record) {
 
             if (record) {
                 const index = targetLayer.regionAdjustments.indexOf(record);
@@ -460,20 +684,32 @@ window.PhotoCookAdjust = (() => {
                 if (index !== -1) {
                     targetLayer.regionAdjustments.splice(index, 1);
                 }
+            } else {
+                // Reset global adjustments only.
+                targetLayer.adjustments = {};
             }
 
             values = {
                 ...DEFAULTS,
                 ...(targetLayer.adjustments || {})
             };
-        } else {
-            // Reset global adjustments only.
-            targetLayer.adjustments = {};
-            values = { ...DEFAULTS };
-        }
 
-        updateSlider();
-        notifyChange();
+            cachedRegionLayer = null;
+            cachedRegionRevision = null;
+            cachedRegionRecord = null;
+
+            updateSlider();
+            notifyChange();
+        };
+
+        if (window.PhotoCookHistory) {
+            window.PhotoCookHistory.run(
+                'Reset all adjustments',
+                performReset
+            );
+        } else {
+            performReset();
+        }
     }
 
     function getValues() {
@@ -481,20 +717,37 @@ window.PhotoCookAdjust = (() => {
     }
 
     function setValues(newValues = {}) {
-        Object.entries(newValues).forEach(([name, value]) => {
-            if (!Object.prototype.hasOwnProperty.call(RANGES, name)) return;
+        const performUpdate = () => {
+            Object.entries(newValues).forEach(([name, value]) => {
+                if (!Object.prototype.hasOwnProperty.call(RANGES, name)) {
+                    return;
+                }
 
-            const config = RANGES[name];
-            const number = Number(value);
-            if (!Number.isFinite(number)) return;
+                const config = RANGES[name];
+                const number = Number(value);
 
-            values[name] = Math.max(config.min, Math.min(config.max, number));
-        });
+                if (!Number.isFinite(number)) return;
 
-        saveAdjustments(values);
+                values[name] = Math.max(
+                    config.min,
+                    Math.min(config.max, number)
+                );
+            });
 
-        updateSlider();
-        notifyChange();
+            saveAdjustments(values);
+
+            updateSlider();
+            notifyChange();
+        };
+
+        if (window.PhotoCookHistory) {
+            window.PhotoCookHistory.run(
+                'Update adjustments',
+                performUpdate
+            );
+        } else {
+            performUpdate();
+        }
     }
 
 
@@ -611,6 +864,8 @@ window.PhotoCookAdjust = (() => {
     }
 
         function close() {
+            finishAdjustHistory();
+
             if (!panel) return;
 
             // Never leave the image in low-resolution preview mode.

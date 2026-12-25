@@ -17,6 +17,39 @@ window.PhotoCookInteraction = (() => {
     let activeTransformType = null;
     let activeTransformLayer = null;
 
+    // Centralized Undo/Redo tracking
+    let interactionHistoryActive = false;
+    let interactionHistoryChanged = false;
+
+    function beginInteractionHistory(label) {
+        if (interactionHistoryActive) return;
+
+        interactionHistoryActive =
+            Boolean(window.PhotoCookHistory?.beginTransaction(label));
+
+        interactionHistoryChanged = false;
+    }
+
+    function markInteractionHistoryChanged() {
+        if (interactionHistoryActive) {
+            interactionHistoryChanged = true;
+        }
+    }
+
+    function finishInteractionHistory() {
+        if (!interactionHistoryActive) return;
+
+        if (interactionHistoryChanged) {
+            window.PhotoCookHistory?.commitTransaction();
+        } else {
+            window.PhotoCookHistory?.cancelTransaction();
+        }
+
+        interactionHistoryActive = false;
+        interactionHistoryChanged = false;
+    }
+
+
     const TRANSFORM_HANDLE_RADIUS = 30;
     const ROTATION_HANDLE_OFFSET = 100;
     const MIN_ZOOM = 0.25;
@@ -277,9 +310,89 @@ window.PhotoCookInteraction = (() => {
 
                             drawTransformHandle(targetCtx, points.rotation);
 
+                            // Copy button at the top-left corner.
+                            const copyPoint = points.nw;
+
+                            layer.copyBounds = {
+                                x: copyPoint.x,
+                                y: copyPoint.y,
+                                radius: 45
+                            };
+
+                            targetCtx.save();
+
+                            targetCtx.beginPath();
+                            targetCtx.arc(
+                                copyPoint.x,
+                                copyPoint.y,
+                                45,
+                                0,
+                                Math.PI * 2
+                            );
+
+                            targetCtx.fillStyle = '#2563eb';
+                            targetCtx.fill();
+
+                            targetCtx.strokeStyle = '#ffffff';
+                            targetCtx.lineWidth = 5;
+                            targetCtx.lineJoin = 'round';
+
+                            // Two overlapping rectangles as the copy icon.
+                            targetCtx.strokeRect(
+                                copyPoint.x - 13,
+                                copyPoint.y - 17,
+                                22,
+                                25
+                            );
+
+                            targetCtx.strokeRect(
+                                copyPoint.x - 7,
+                                copyPoint.y - 10,
+                                22,
+                                25
+                            );
+
+                            targetCtx.restore();
+
                             // Keep the existing move handle below the image.
                             handleX = points.move.x;
                             handleY = points.move.y;
+                           
+                            const deletePoint = points.ne;
+
+                            layer.deleteBounds = {
+                                x: deletePoint.x,
+                                y: deletePoint.y,
+                                radius: 45
+                            };
+
+                            targetCtx.save();
+
+                            targetCtx.beginPath();
+                            targetCtx.arc(
+                                deletePoint.x,
+                                deletePoint.y,
+                                45,
+                                0,
+                                Math.PI * 2
+                            );
+
+                            targetCtx.fillStyle = '#ef4444';
+                            targetCtx.fill();
+
+                            targetCtx.strokeStyle = '#ffffff';
+                            targetCtx.lineWidth = 5;
+                            targetCtx.lineCap = 'round';
+
+                            targetCtx.beginPath();
+                            targetCtx.moveTo(deletePoint.x - 13, deletePoint.y - 13);
+                            targetCtx.lineTo(deletePoint.x + 13, deletePoint.y + 13);
+
+                            targetCtx.moveTo(deletePoint.x + 13, deletePoint.y - 13);
+                            targetCtx.lineTo(deletePoint.x - 13, deletePoint.y + 13);
+
+                            targetCtx.stroke();
+                            targetCtx.restore();
 
                         } else {
                             // Keep text-layer behavior unchanged.
@@ -440,7 +553,6 @@ window.PhotoCookInteraction = (() => {
                             targetCtx.stroke();
                             targetCtx.restore();
                         } else {
-                            layer.deleteBounds = null;
                             layer.editBounds = null;
                         }
                         } else {
@@ -449,6 +561,7 @@ window.PhotoCookInteraction = (() => {
                             layer.editBounds = null;
                             layer.resizeBounds = null;
                             layer.rotateBounds = null;
+                            layer.copyBounds = null;
                         }
                 });
 
@@ -516,9 +629,28 @@ window.PhotoCookInteraction = (() => {
     function isEventOnHeaderOrToolbar(target) {
         if (!target || !(target instanceof Element)) return false;
 
-        return Boolean(target.closest(
-            'header, #toolbar, #text-sub-toolbar, #adjust-sub-toolbar, #bg-sub-toolbar, #selection-sub-toolbar, #resize-sub-toolbar, #rotate-sub-toolbar'
-        ));
+        return Boolean(target.closest(`
+            header,
+            #toolbar,
+            #curves,
+            #color-grading,
+            #text-sub-toolbar,
+            #adjust-sub-toolbar,
+            #bg-sub-toolbar,
+            #selection-sub-toolbar,
+            #resize-sub-toolbar,
+            #rotate-sub-toolbar,
+            #color-grading-sub-toolbar,
+            #filter-sub-toolbar,
+            #curves-sub-toolbar,
+            #canvas-sub-toolbar,
+            .selection-minimize,
+            .selection-close,
+            .grading-close-btn,
+            .curves-close-btn,
+            .tool-panel,
+            .tool-panel-header
+        `));
     }
 
     function getCanvasMousePos(e, canvas) {
@@ -817,8 +949,81 @@ window.PhotoCookInteraction = (() => {
             e.preventDefault();
             e.stopPropagation();
 
-            window.PhotoCookLayerManager.removeLayer(deleteLayer);
+            window.PhotoCookHistory?.run('Delete text layer', () => {
+                window.PhotoCookLayerManager.removeLayer(deleteLayer);
+            });
             window.PhotoCookText?.onLayerDeleted?.(deleteLayer);
+
+            isDraggingHandle = false;
+            isDraggingLayer = false;
+            activeLayerForHandle = null;
+
+            redrawCanvas();
+            return;
+        }
+
+        // Additional Copy button for selected image layers.
+        const selectedCopyLayers = [...imageLayers]
+            .reverse()
+            .filter(layer =>
+                layer.type !== 'text' &&
+                !layer.isSectionImage &&
+                layer.img &&
+                layer.isSelected &&
+                layer.visible !== false &&
+                !layer.locked
+            );
+
+        const copyLayer = selectedCopyLayers.find(layer =>
+            layer.copyBounds &&
+            Math.hypot(
+                pos.x - layer.copyBounds.x,
+                pos.y - layer.copyBounds.y
+            ) <= layer.copyBounds.radius
+        );
+
+        if (copyLayer) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            window.PhotoCookHistory?.run('Duplicate layer', () => {
+                window.PhotoCookLayerManager.duplicateLayer(copyLayer);
+            });
+
+            isDraggingHandle = false;
+            isDraggingLayer = false;
+            activeLayerForHandle = null;
+
+            redrawCanvas();
+            return;
+        }
+
+        const selectedImageLayers = [...imageLayers]
+            .reverse()
+            .filter(layer =>
+                layer.type !== 'text' &&
+                !layer.isSectionImage &&
+                layer.img &&
+                layer.isSelected &&
+                layer.visible !== false &&
+                !layer.locked
+            );
+
+        const imageDeleteLayer = selectedImageLayers.find(layer =>
+            layer.deleteBounds &&
+            Math.hypot(
+                pos.x - layer.deleteBounds.x,
+                pos.y - layer.deleteBounds.y
+            ) <= layer.deleteBounds.radius
+        );
+
+        if (imageDeleteLayer) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            window.PhotoCookHistory?.run('Delete layer', () => {
+                window.PhotoCookLayerManager.removeLayer(imageDeleteLayer);
+            });
 
             isDraggingHandle = false;
             isDraggingLayer = false;
@@ -895,6 +1100,8 @@ window.PhotoCookInteraction = (() => {
                 return;
             }
 
+            beginInteractionHistory('Move text layer');
+
             isDraggingLayer = true;
             dragStartX = pos.x;
             dragStartY = pos.y;
@@ -940,6 +1147,8 @@ window.PhotoCookInteraction = (() => {
                 return;
             }
 
+            beginInteractionHistory('Move section image');
+
             activeSectionImageLayer = clickedSectionImage;
             isDraggingLayer = true;
             dragStartX = pos.x;
@@ -972,6 +1181,8 @@ window.PhotoCookInteraction = (() => {
                 e.preventDefault();
                 e.stopPropagation();
 
+                beginInteractionHistory('Rotate layer');
+
                 activeTransformType = 'rotate';
                 activeTransformLayer = transformLayer;
 
@@ -992,6 +1203,8 @@ window.PhotoCookInteraction = (() => {
             ) {
                 e.preventDefault();
                 e.stopPropagation();
+
+                beginInteractionHistory('Resize layer');
 
                 activeTransformType = 'resize';
                 activeTransformLayer = transformLayer;
@@ -1020,6 +1233,8 @@ window.PhotoCookInteraction = (() => {
         );
 
         if (handleLayer) {
+            beginInteractionHistory('Move layer');
+
             isDraggingHandle = true;
             activeLayerForHandle = handleLayer;
             dragStartX = pos.x;
@@ -1027,28 +1242,26 @@ window.PhotoCookInteraction = (() => {
             return;
         }
 
-        // Existing layer selection and dragging.
-// Existing layer selection and dragging.
-// Give text layers priority over images.
-let clickedLayer = null;
 
-// First check text layers.
-for (let i = imageLayers.length - 1; i >= 0; i--) {
-    const layer = imageLayers[i];
+        let clickedLayer = null;
 
-    if (
-        !layer ||
-        layer.visible === false ||
-        layer.type !== 'text'
-    ) {
-        continue;
-    }
+        // First check text layers.
+        for (let i = imageLayers.length - 1; i >= 0; i--) {
+            const layer = imageLayers[i];
 
-    if (isPointInsideLayer(pos, layer)) {
-        clickedLayer = layer;
-        break;
-    }
-}
+            if (
+                !layer ||
+                layer.visible === false ||
+                layer.type !== 'text'
+            ) {
+                continue;
+            }
+
+            if (isPointInsideLayer(pos, layer)) {
+                clickedLayer = layer;
+                break;
+            }
+        }
 
         // If no text layer was clicked, check other layers.
         if (!clickedLayer) {
@@ -1085,6 +1298,12 @@ for (let i = imageLayers.length - 1; i >= 0; i--) {
                 redrawCanvas();
                 return;
             }
+
+            beginInteractionHistory(
+                clickedLayer.type === 'text'
+                    ? 'Move text layer'
+                    : 'Move layer'
+            );
 
             isDraggingLayer = true;
             dragStartX = pos.x;
@@ -1163,6 +1382,8 @@ for (let i = imageLayers.length - 1; i >= 0; i--) {
 
         // Active image transformation.
         if (activeTransformType && activeTransformLayer) {
+            markInteractionHistoryChanged();
+
             if (activeTransformLayer.locked) {
                 handleEnd(e);
                 return;
@@ -1180,7 +1401,13 @@ for (let i = imageLayers.length - 1; i >= 0; i--) {
         const dx = pos.x - dragStartX;
         const dy = pos.y - dragStartY;
 
+        if (dx !== 0 || dy !== 0) {
+            markInteractionHistoryChanged();
+        }
+
         if (activeSectionImageLayer && isDraggingLayer) {
+            markInteractionHistoryChanged();
+
             activeSectionImageLayer.x += dx;
             activeSectionImageLayer.y += dy;
 
@@ -1300,6 +1527,8 @@ for (let i = imageLayers.length - 1; i >= 0; i--) {
             window.PhotoCookTransformUI?.sync(activeTransformLayer);
         }
 
+        finishInteractionHistory();
+
         // Reset interaction state.
         activeTransformType = null;
         activeTransformLayer = null;
@@ -1352,19 +1581,20 @@ for (let i = imageLayers.length - 1; i >= 0; i--) {
 
         e.preventDefault();
 
-        const currentZoom = Number(layer.sectionZoom) || 1;
-        const zoomChange = e.deltaY < 0 ? 1.08 : 0.92;
+        window.PhotoCookHistory?.run('Zoom section image', () => {
+            const currentZoom = Number(layer.sectionZoom) || 1;
+            const zoomChange = e.deltaY < 0 ? 1.08 : 0.92;
 
-        layer.sectionZoom = Math.max(
-            0.2,
-            Math.min(5, currentZoom * zoomChange)
-        );
+            layer.sectionZoom = Math.max(
+                0.2,
+                Math.min(5, currentZoom * zoomChange)
+            );
 
-        fitSectionImageToRect(layer, rect);
+            fitSectionImageToRect(layer, rect);
+        });
 
         redrawCanvas();
     }
-
 
     function handleDoubleClick(e) {
         if (!isSelectionActive()) return;

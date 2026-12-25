@@ -7,6 +7,17 @@
 
     const Controller = {
         initialized: false,
+
+        runHistory(label, callback) {
+            const history = window.PhotoCookHistory;
+
+            if (history?.run) {
+                return history.run(label, callback);
+            }
+
+            return callback();
+        },
+
         active: false,
         mode: 'rect',
         operation: 'new',
@@ -29,13 +40,18 @@
                 'photocook:selection:opened',
                 () => {
                     this.active = true;
+
                     this.resetDrawing();
 
+                    const layer = this.getSelectedLayer();
+
                     window.PhotoCookSelectionEngine
-                        ?.notifyToolStateChange(
-                            this.getSelectedLayer(),
-                            true
-                        );
+                        ?.notifyToolStateChange(layer, true);
+
+                    // Restore the saved selection overlay after the tool opens.
+                    requestAnimationFrame(() => {
+                        this.requestRedraw();
+                    });
                 }
             );
 
@@ -829,14 +845,11 @@ updatePolygonControls() {
                 const mask = brush.getMask?.() || this.brushMask;
 
                 if (mask) {
-                    // The mask already contains the previous selection
-                    // plus the changes made by this brush stroke.
-                    // Commit it as the complete new selection.
-                    engine.applyMask(
-                        this.layer,
-                        mask,
-                        'new'
-                    );
+                    const layer = this.layer;
+
+                    this.runHistory('Selection Brush', () => {
+                        engine.applyMask(layer, mask, 'new');
+                    });
                 }
 
             } catch (error) {
@@ -866,10 +879,22 @@ updatePolygonControls() {
             const engine = window.PhotoCookSelectionEngine;
 
             if (engine) {
-                engine.applyMask(
-                    this.layer,
-                    this.previewMask,
-                    this.operation
+                const layer = this.layer;
+                const mask = this.previewMask;
+                const operation = this.operation;
+
+                const labels = {
+                    new: 'Create Selection',
+                    add: 'Add to Selection',
+                    subtract: 'Subtract from Selection',
+                    intersect: 'Intersect Selection'
+                };
+
+                this.runHistory(
+                    labels[operation] || 'Modify Selection',
+                    () => {
+                        engine.applyMask(layer, mask, operation);
+                    }
                 );
             }
 
@@ -936,10 +961,21 @@ updatePolygonControls() {
                     return false;
                 }
 
-                window.PhotoCookSelectionEngine?.applyMask(
-                    layer,
-                    mask,
-                    this.operation
+                const engine = window.PhotoCookSelectionEngine;
+                const operation = this.operation;
+
+                const labels = {
+                    new: 'Magic Wand Selection',
+                    add: 'Magic Wand Add',
+                    subtract: 'Magic Wand Subtract',
+                    intersect: 'Magic Wand Intersect'
+                };
+
+                this.runHistory(
+                    labels[operation] || 'Magic Wand Selection',
+                    () => {
+                        engine?.applyMask(layer, mask, operation);
+                    }
                 );
 
                 return true;
@@ -967,7 +1003,11 @@ updatePolygonControls() {
                 return false;
             }
 
-            const result = engine.swapEditingStates(layer);
+            let result = null;
+
+            this.runHistory('Swap Editing States', () => {
+                result = engine.swapEditingStates(layer);
+            });
 
             if (!result?.success) {
                 console.warn(
@@ -977,7 +1017,6 @@ updatePolygonControls() {
                 return false;
             }
 
-            // Keep the selection mask exactly as it is.
             this.cancelDrawing();
             this.requestRedraw();
 
@@ -986,11 +1025,17 @@ updatePolygonControls() {
 
         deselect() {
             const layer = this.getSelectedLayer();
-            if (!layer) return false;
+            const engine = window.PhotoCookSelectionEngine;
 
-            return Boolean(
-                window.PhotoCookSelectionEngine?.clear(layer)
-            );
+            if (!layer || !engine) return false;
+
+            let result = false;
+
+            this.runHistory('Deselect', () => {
+                result = engine.clear(layer);
+            });
+
+            return Boolean(result);
         },
 
         renderPolygonPreview(ctx) {

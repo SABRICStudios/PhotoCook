@@ -7,6 +7,17 @@
 
     const Selection = {
         initialized: false,
+
+        runHistory(label, callback) {
+            const history = window.PhotoCookHistory;
+
+            if (history?.run) {
+                return history.run(label, callback);
+            }
+
+            return callback();
+        },
+
         isOpen: false,
         isMinimized: false,
         activeMode: 'rect',
@@ -26,7 +37,8 @@
         selectionAwareTools: new Set([
             'adjust',
             'filter',
-            'grading'
+            'grading',
+            'curves'
         ]),
 
         canvas: null,
@@ -61,6 +73,8 @@
 
             this.createPanel();
             this.bindEvents();
+            this.bindSelectedAreas();
+            this.updateSelectedAreas();
             this.setMode(this.activeMode);
             this.setOperation(this.operation);
             this.updateBrushUI();
@@ -142,6 +156,26 @@
                                 <button type="button" data-operation="intersect"
                                     aria-pressed="false">Intersect</button>
                             </div>
+                        </div>
+
+                        <!-- Selected Areas -->
+                        <div class="selection-section selection-areas-section">
+
+                            <div class="selection-section-heading">
+                                <span>SELECTED AREAS</span>
+                                <span class="selection-areas-count">0 Areas</span>
+                            </div>
+
+                            <div class="selection-areas-list">
+
+                                <div class="selection-areas-empty">
+                                    <span class="selection-areas-empty-icon">⌖</span>
+                                    <span>No selected areas</span>
+                                    <small>Your selected areas will appear here.</small>
+                                </div>
+
+                            </div>
+
                         </div>
 
                         <div class="selection-section selection-blend-section">
@@ -249,6 +283,48 @@
             });
 
             this.panel.addEventListener('click', event => {
+
+                // Delete an area without selecting it first.
+                const deleteAreaButton = event.target.closest('[data-delete-area]');
+
+                if (deleteAreaButton) {
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    const areaId = Number(deleteAreaButton.dataset.deleteArea);
+                    const layer = window.PhotoCookSelectionInteraction
+                        ?.getSelectedLayer?.();
+
+                    const engine = window.PhotoCookSelectionEngine;
+
+                    if (layer && engine) {
+                        this.runHistory('Delete Selected Area', () => {
+                            engine.removeArea(layer, areaId);
+                        });
+
+                        this.updateSelectedAreas();
+                    }
+
+                    return;
+                }
+
+                // Select an area for localized editing.
+                const areaItem = event.target.closest('[data-area-id]');
+
+                if (areaItem) {
+                    const areaId = Number(areaItem.dataset.areaId);
+                    const layer = window.PhotoCookSelectionInteraction
+                        ?.getSelectedLayer?.();
+
+                    const engine = window.PhotoCookSelectionEngine;
+
+                    if (layer && engine?.setActiveArea(layer, areaId)) {
+                        this.updateSelectedAreas();
+                    }
+
+                    return;
+                }
+
                 const modeButton = event.target.closest('[data-mode]');
                 const operationButton = event.target.closest('[data-operation]');
                 const actionButton = event.target.closest('[data-action]');
@@ -281,6 +357,22 @@
 
                 if (actionButton) {
                     this.runAction(actionButton.dataset.action);
+                }
+            });
+
+            this.panel.addEventListener('keydown', event => {
+                const areaItem = event.target.closest('[data-area-id]');
+
+                if (
+                    !areaItem ||
+                    event.target.closest('[data-delete-area]')
+                ) {
+                    return;
+                }
+
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    areaItem.click();
                 }
             });
 
@@ -404,6 +496,7 @@
             this.toolbarButton.classList.add('active');
 
             this.emit('opened');
+            this.updateSelectedAreas();
         },
 
         close() {
@@ -587,6 +680,91 @@
 
             slider.value = this.blendEdge;
             label.textContent = `${this.blendEdge} px`;
+        },
+
+        updateSelectedAreas() {
+            if (!this.panel) return;
+
+            const list = this.panel.querySelector('.selection-areas-list');
+            const count = this.panel.querySelector('.selection-areas-count');
+
+            if (!list || !count) return;
+
+            const layer = window.PhotoCookSelectionInteraction
+                ?.getSelectedLayer?.();
+
+            const engine = window.PhotoCookSelectionEngine;
+
+            const areas = layer
+                ? engine?.getAreas?.(layer) || []
+                : [];
+
+            const activeArea = layer
+                ? engine?.getActiveArea?.(layer)
+                : null;
+
+            count.textContent =
+                `${areas.length} ${areas.length === 1 ? 'Area' : 'Areas'}`;
+
+            if (!areas.length) {
+                list.innerHTML = `
+                    <div class="selection-areas-empty">
+                        <span class="selection-areas-empty-icon">⌖</span>
+                        <span>No selected areas</span>
+                        <small>Your selected areas will appear here.</small>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = areas.map(area => {
+                const isActive = activeArea?.id === area.id;
+
+                return `
+                    <div class="selection-area-item ${isActive ? 'active' : ''}"
+                        data-area-id="${area.id}"
+                        role="button"
+                        tabindex="0"
+                        aria-pressed="${isActive}"
+                        title="Select Area ${area.number}">
+
+                        <div class="selection-area-number">
+                            ${area.number}
+                        </div>
+
+                        <div class="selection-area-info">
+                            <span>Area ${area.number}</span>
+                            <small>${area.pixels.toLocaleString()} pixels</small>
+                        </div>
+
+                        <button type="button"
+                            class="selection-area-delete"
+                            data-delete-area="${area.id}"
+                            title="Delete Area ${area.number}"
+                            aria-label="Delete Area ${area.number}">
+                            ×
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        },
+
+        bindSelectedAreas() {
+            // Engine events are dispatched on window, not document.
+            window.addEventListener(
+                'photocook:selection:areaschanged',
+                () => this.updateSelectedAreas()
+            );
+
+            window.addEventListener(
+                'photocook:selection:cleared',
+                () => this.updateSelectedAreas()
+            );
+
+            window.addEventListener(
+                'photocook:selection:activeareachanged',
+                () => this.updateSelectedAreas()
+            );
         },
 
         runAction(action) {
