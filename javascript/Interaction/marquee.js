@@ -67,28 +67,56 @@ window.PhotoCookMarquee = (() => {
         return { clientX: e.clientX, clientY: e.clientY };
     }
 
+
+
     function isEventOnHeaderOrToolbar(target) {
         if (!target || !(target instanceof Element)) return false;
 
         return Boolean(target.closest(`
             header,
             #toolbar,
+
+            /* Tool panels */
             #text-sub-toolbar,
             #adjust-sub-toolbar,
             #bg-sub-toolbar,
             #selection-sub-toolbar,
+            #color-grading-sub-toolbar,
+            #curves-sub-toolbar,
+
+            /* Curves UI */
+            .curves-header,
+            .curves-channel-selector,
+            .curves-content,
+            .curves-graph-wrapper,
+            .curves-graph-svg,
+            .curves-control-point,
+            .curves-footer,
+
+            /* Export */
             #export-btn,
             #pc-export-dialog,
+
+            /* Undo / Redo */
+            #undo-btn,
+            #redo-btn,
+
+            /* Canvas controls */
             #zoom-in,
             #zoom-out,
             #zoom-fit,
             #pan-toggle,
+            #canvas-zoom-controls,
+
+            /* Layers and Canvas Studio */
             .pc-layers-panel,
             #layers-toggle,
             #pc-canvas-panel,
             #canvas-toggle
         `));
     }
+
+
 
     function pageToCanvasPos(px, py) {
         const rect = canvasElement.getBoundingClientRect();
