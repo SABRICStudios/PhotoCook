@@ -741,7 +741,7 @@ button {
    VERY SMALL SCREENS — 380px AND BELOW
 ========================================================= */
 
-@media (max-width: 380px) {
+@media (max-width: 300px) {
     #editor-header {
         padding: 0 9px;
     }
