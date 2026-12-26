@@ -3392,7 +3392,7 @@
             rgba(255, 255, 255, 0) 72%
         ),
         conic-gradient(
-            from 0deg,
+            from 90deg,
             #ff3030,
             #ff00b8,
             #713bff,
@@ -4074,17 +4074,64 @@
     text-align: center;
     font-size: 12px;
 }
+/* ========================================
+   LAYERS PANEL — PC & MOBILE
+======================================== */
 
-/* Keep the panel usable on narrower screens. */
+.pc-layers-panel {
+    position: fixed !important;
+
+    top: 76px !important;
+    right: 12px !important;
+    left: auto !important;
+
+    width: 280px;
+    min-width: 210px;
+    max-width: calc(100vw - 24px);
+
+    max-height: calc(100dvh - 100px) !important;
+
+    z-index: 1200 !important;
+}
+
+.pc-layers-panel.open {
+    display: flex;
+}
+
+.pc-layers-header {
+    min-height: 44px;
+    flex-shrink: 0;
+}
+
+.pc-layers-minimize {
+    min-width: 30px;
+    min-height: 30px;
+    flex-shrink: 0;
+}
+
+.pc-layers-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.pc-layers-footer {
+    flex-shrink: 0;
+}
+
+/* MOBILE */
 @media (max-width: 700px) {
     .pc-layers-panel {
+        top: 120px !important;
+        right: 8px !important;
+
         width: 190px;
         min-width: 180px;
-        max-height: 280px;
-    }
+        max-width: calc(100vw - 16px);
 
-    .pc-layers-list {
-        max-height: 190px;
+        max-height: calc(100dvh - 210px) !important;
     }
 }
 
