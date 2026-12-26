@@ -1,0 +1,313 @@
+
+/* =====================================
+   PhotoGrill — Privacy Policy
+===================================== */
+
+.privacy-page {
+    width: 100%;
+    min-height: 100vh;
+    background: #0f0f11;
+    color: #ffffff;
+}
+
+/* =====================================
+   PRIVACY HERO
+===================================== */
+
+.privacy-hero {
+    position: relative;
+    overflow: hidden;
+    padding: 100px 8% 75px;
+    text-align: center;
+    background:
+        radial-gradient(
+            circle at 50% 0%,
+            rgba(255, 140, 0, 0.13),
+            transparent 55%
+        ),
+        #0f0f11;
+}
+
+.privacy-hero .section-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 22px;
+    color: #c5c5cc;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.privacy-hero .label-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff9a00;
+    box-shadow: 0 0 12px rgba(255, 154, 0, 0.7);
+}
+
+.privacy-hero h2 {
+    margin: 0;
+    font-size: clamp(42px, 6vw, 72px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -2px;
+}
+
+.privacy-hero h2 span {
+    background: linear-gradient(90deg, #ffb800, #ff7a00);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.privacy-hero > p {
+    max-width: 650px;
+    margin: 24px auto 0;
+    color: #aaa9b0;
+    font-size: 16px;
+    line-height: 1.8;
+}
+
+.policy-updated {
+    margin-top: 27px;
+    color: #8f8e96;
+    font-size: 13px;
+}
+
+/* =====================================
+   PRIVACY CONTENT
+===================================== */
+
+.privacy-content {
+    width: 84%;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 25px 0 100px;
+}
+
+.privacy-intro {
+    padding: 30px;
+    margin-bottom: 20px;
+    background: #16151a;
+    border: 1px solid #29282d;
+    border-radius: 14px;
+}
+
+.privacy-intro h2 {
+    margin: 0 0 15px;
+    font-size: 25px;
+}
+
+.privacy-intro p {
+    margin: 0 0 13px;
+    color: #aaa9b0;
+    font-size: 15px;
+    line-height: 1.9;
+}
+
+.privacy-intro p:last-child {
+    margin-bottom: 0;
+}
+
+/* =====================================
+   POLICY SECTIONS
+===================================== */
+
+.policy-section {
+    position: relative;
+    padding: 32px 30px;
+    margin-top: 16px;
+    background: #16151a;
+    border: 1px solid #29282d;
+    border-radius: 14px;
+    transition: border-color 0.25s ease;
+}
+
+.policy-section:hover {
+    border-color: #494039;
+}
+
+.policy-number {
+    display: inline-block;
+    margin-bottom: 12px;
+    color: #ff9a00;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.policy-section h2 {
+    margin: 0 0 17px;
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.policy-section p {
+    margin: 0 0 15px;
+    color: #aaa9b0;
+    font-size: 14px;
+    line-height: 1.9;
+}
+
+.policy-section p:last-child {
+    margin-bottom: 0;
+}
+
+.policy-section ul {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-left: 22px;
+    margin: 15px 0;
+    color: #aaa9b0;
+}
+
+.policy-section li {
+    padding-left: 5px;
+    font-size: 14px;
+    line-height: 1.85;
+}
+
+.policy-section li::marker {
+    color: #ff9900;
+}
+
+.policy-section strong {
+    color: #e5e4e8;
+    font-weight: 600;
+}
+
+/* =====================================
+   CONTACT BUTTON
+===================================== */
+
+.policy-contact-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+    padding: 12px 20px;
+    border-radius: 7px;
+    background: linear-gradient(110deg, #ffb800, #ff7a00);
+    color: #17120b;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.policy-contact-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 7px 22px rgba(255, 132, 0, 0.2);
+}
+
+/* =====================================
+   PRIVACY ENDING
+===================================== */
+
+.privacy-ending {
+    padding: 45px 20px 0;
+    text-align: center;
+}
+
+.privacy-ending > span {
+    display: block;
+    margin-bottom: 13px;
+    color: #ff9a00;
+    font-size: 25px;
+}
+
+.privacy-ending p {
+    max-width: 550px;
+    margin: 0 auto;
+    color: #aaa9b0;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+/* =====================================
+   RESPONSIVE
+===================================== */
+
+@media (max-width: 900px) {
+
+    .privacy-hero {
+        padding: 85px 7% 65px;
+    }
+
+    .privacy-content {
+        width: 88%;
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    .privacy-hero {
+        padding: 75px 6% 55px;
+    }
+
+    .privacy-hero h2 {
+        font-size: 43px;
+        letter-spacing: -1.5px;
+    }
+
+    .privacy-hero > p {
+        font-size: 14px;
+        line-height: 1.8;
+    }
+
+    .privacy-content {
+        width: 90%;
+        padding: 15px 0 70px;
+    }
+
+    .privacy-intro {
+        padding: 23px 20px;
+    }
+
+    .privacy-intro h2 {
+        font-size: 22px;
+    }
+
+    .privacy-intro p {
+        font-size: 14px;
+    }
+
+    .policy-section {
+        padding: 25px 20px;
+    }
+
+    .policy-section h2 {
+        font-size: 20px;
+    }
+
+    .policy-section p,
+    .policy-section li {
+        font-size: 13px;
+    }
+
+    .policy-section ul {
+        padding-left: 19px;
+    }
+
+    .privacy-ending {
+        padding-top: 35px;
+    }
+
+}
+
+@media (max-width: 360px) {
+
+    .privacy-hero h2 {
+        font-size: 36px;
+    }
+
+    .policy-section {
+        padding: 22px 17px;
+    }
+
+}

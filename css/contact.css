@@ -1,0 +1,313 @@
+
+/* =====================================
+   PhotoGrill — Contact Page
+===================================== */
+
+.contact-page {
+    min-height: 100vh;
+    background: #0f0f11;
+    color: #ffffff;
+}
+
+/* =====================================
+   CONTACT HERO
+===================================== */
+
+.contact-hero {
+    padding: 100px 8% 65px;
+    text-align: center;
+
+    background:
+        radial-gradient(
+            circle at 50% 0%,
+            rgba(255, 140, 0, 0.13),
+            transparent 55%
+        ),
+        #0f0f11;
+}
+
+.contact-hero .section-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 22px;
+
+    color: #c5c5cc;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.contact-hero .label-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+
+    background: #ff9a00;
+    box-shadow: 0 0 12px rgba(255, 154, 0, 0.7);
+}
+
+.contact-hero h2 {
+    margin: 0;
+
+    font-size: clamp(42px, 6vw, 70px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -2px;
+}
+
+.contact-hero h2 span {
+    background: linear-gradient(90deg, #ffb800, #ff7a00);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.contact-hero > p {
+    max-width: 620px;
+    margin: 24px auto 0;
+
+    color: #aaa9b0;
+    font-size: 16px;
+    line-height: 1.8;
+}
+
+/* =====================================
+   CONTACT CARD
+===================================== */
+
+.contact-section {
+    display: flex;
+    justify-content: center;
+
+    padding: 25px 7% 75px;
+}
+
+.contact-card {
+    position: relative;
+    overflow: hidden;
+
+    width: 100%;
+    max-width: 650px;
+    padding: 55px 40px;
+
+    text-align: center;
+
+    background:
+        radial-gradient(
+            circle at 50% 0%,
+            rgba(255, 132, 0, 0.09),
+            transparent 55%
+        ),
+        #16151a;
+
+    border: 1px solid #302e33;
+    border-radius: 18px;
+
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
+}
+
+.contact-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 65px;
+    height: 65px;
+    margin: 0 auto 25px;
+
+    border: 1px solid rgba(255, 153, 0, 0.3);
+    border-radius: 18px;
+
+    background: rgba(255, 153, 0, 0.1);
+
+    color: #ffad00;
+    font-size: 29px;
+}
+
+.contact-eyebrow {
+    display: block;
+    margin-bottom: 13px;
+
+    color: #ffad00;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.contact-card h3 {
+    margin: 0;
+
+    color: #ffffff;
+    font-size: 30px;
+    font-weight: 750;
+}
+
+.contact-card > p {
+    max-width: 450px;
+    margin: 17px auto 25px;
+
+    color: #aaa9b0;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+/* =====================================
+   EMAIL ADDRESS
+===================================== */
+
+.contact-email {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto 25px;
+
+    color: #ffad00;
+    font-size: clamp(15px, 2.5vw, 19px);
+    font-weight: 600;
+
+    text-decoration: none;
+    overflow-wrap: anywhere;
+
+    transition: color 0.2s ease;
+}
+
+.contact-email:hover {
+    color: #ffc44d;
+    text-decoration: underline;
+}
+
+/* =====================================
+   EMAIL BUTTON
+===================================== */
+
+.contact-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+
+    padding: 14px 25px;
+
+    border-radius: 8px;
+
+    background: linear-gradient(110deg, #ffb800, #ff7a00);
+
+    color: #17120b;
+    font-size: 14px;
+    font-weight: 750;
+
+    text-decoration: none;
+
+    transition:
+        transform 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+.contact-button:hover {
+    transform: translateY(-3px);
+
+    box-shadow: 0 8px 25px rgba(255, 132, 0, 0.25);
+}
+
+/* =====================================
+   BOTTOM MESSAGE
+===================================== */
+
+.contact-bottom {
+    padding: 10px 7% 90px;
+    text-align: center;
+}
+
+.contact-bottom > span {
+    display: block;
+    margin-bottom: 13px;
+
+    color: #ff9a00;
+    font-size: 25px;
+}
+
+.contact-bottom h3 {
+    margin: 0 0 12px;
+
+    color: #ffffff;
+    font-size: 23px;
+}
+
+.contact-bottom p {
+    margin: 0;
+
+    color: #aaa9b0;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+/* =====================================
+   RESPONSIVE
+===================================== */
+
+@media (max-width: 900px) {
+
+    .contact-hero {
+        padding: 85px 7% 60px;
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    .contact-hero {
+        padding: 75px 6% 50px;
+    }
+
+    .contact-hero h2 {
+        font-size: 42px;
+        letter-spacing: -1.5px;
+    }
+
+    .contact-hero > p {
+        font-size: 14px;
+    }
+
+    .contact-section {
+        padding: 20px 5% 60px;
+    }
+
+    .contact-card {
+        padding: 42px 22px;
+        border-radius: 14px;
+    }
+
+    .contact-card h3 {
+        font-size: 25px;
+    }
+
+    .contact-card > p {
+        font-size: 13px;
+    }
+
+    .contact-email {
+        font-size: 15px;
+    }
+
+    .contact-bottom {
+        padding: 5px 6% 70px;
+    }
+
+    .contact-bottom h3 {
+        font-size: 20px;
+    }
+
+}
+
+@media (max-width: 360px) {
+
+    .contact-hero h2 {
+        font-size: 36px;
+    }
+
+    .contact-card {
+        padding: 35px 17px;
+    }
+
+}

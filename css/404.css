@@ -1,0 +1,514 @@
+
+/* =====================================
+   PhotoGrill — Glassmorphism 404 Page
+===================================== */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html,
+body {
+    width: 100%;
+    min-height: 100%;
+}
+
+body {
+    min-height: 100vh;
+    overflow-x: hidden;
+    background: #0f0f11;
+    color: #ffffff;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+/* =====================================
+   HEADER
+===================================== */
+
+.site-header {
+    position: relative;
+    z-index: 100;
+    width: 100%;
+    min-height: 82px;
+    padding: 14px 5%;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    background: rgba(22, 21, 26, 0.78);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+}
+
+#logo {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+}
+
+.brand-text h1 {
+    font-size: 25px;
+    font-weight: 750;
+    letter-spacing: -1px;
+}
+
+.brand-photo,
+.brand-grill {
+    color: #ffffff;
+}
+
+/* =====================================
+   DESKTOP NAVIGATION
+===================================== */
+
+.top-navigation {
+    display: flex;
+    align-items: center;
+    gap: 34px;
+}
+
+.top-navigation a {
+    position: relative;
+    color: #c5c5cc;
+    text-decoration: none;
+    font-size: 14px;
+    transition: color 0.25s ease;
+}
+
+.top-navigation a:hover {
+    color: #ffffff;
+}
+
+.mobile-menu-btn {
+    display: none;
+    border: none;
+    background: transparent;
+    color: #ffffff;
+    font-size: 27px;
+    cursor: pointer;
+}
+
+/* =====================================
+   MAIN BACKGROUND
+===================================== */
+
+.error-container {
+    position: relative;
+    isolation: isolate;
+
+    min-height: calc(100vh - 82px);
+    padding: 70px 20px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    overflow: hidden;
+
+    background:
+        radial-gradient(
+            ellipse at 50% 45%,
+            rgba(255, 122, 0, 0.055),
+            transparent 48%
+        ),
+        #0f0f11;
+}
+
+/* =====================================
+   AMBIENT LIGHTING
+===================================== */
+
+.ambient-glow {
+    position: absolute;
+    z-index: -1;
+
+    width: 360px;
+    height: 360px;
+
+    border-radius: 50%;
+    filter: blur(110px);
+
+    pointer-events: none;
+}
+
+.glow-one {
+    top: 5%;
+    left: 12%;
+    background: rgba(255, 255, 255, 0.10);
+}
+
+.glow-two {
+    right: 8%;
+    bottom: 2%;
+    background: rgba(255, 122, 0, 0.10);
+}
+
+/* =====================================
+   GLASS CARD
+===================================== */
+
+.error-card {
+    position: relative;
+    width: min(100%, 590px);
+    padding: 58px 55px 35px;
+
+    text-align: center;
+
+    background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.075),
+        rgba(255, 255, 255, 0.018)
+    );
+
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 24px;
+
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+
+    box-shadow:
+        0 25px 80px rgba(0, 0, 0, 0.38),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* =====================================
+   ERROR LABEL
+===================================== */
+
+.error-top-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+
+    padding: 9px 15px;
+    border-radius: 30px;
+
+    color: #c5c5cc;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.status-dot {
+    width: 7px;
+    height: 7px;
+
+    border-radius: 50%;
+    background: #FF7A00;
+
+    box-shadow: 0 0 12px rgba(255, 122, 0, 0.65);
+}
+
+/* =====================================
+   404 NUMBER
+===================================== */
+
+.error-number {
+    margin-top: 24px;
+
+    font-size: clamp(110px, 19vw, 170px);
+    line-height: 0.95;
+    font-weight: 850;
+    letter-spacing: -12px;
+
+    background: linear-gradient(
+        120deg,
+        #ffffff 10%,
+        #FF9900 52%,
+        #FF7A00 95%
+    );
+
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+
+    filter: drop-shadow(
+        0 8px 25px rgba(255, 122, 0, 0.13)
+    );
+}
+
+/* =====================================
+   ERROR TEXT
+===================================== */
+
+.error-divider {
+    width: 45px;
+    height: 3px;
+
+    margin: 27px auto 22px;
+
+    border-radius: 10px;
+
+    background: linear-gradient(
+        90deg,
+        #ffffff,
+        #FF7A00
+    );
+}
+
+.error-card h2 {
+    font-size: clamp(25px, 4vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.8px;
+}
+
+.error-description {
+    max-width: 390px;
+    margin: 15px auto 30px;
+
+    color: #aaa9b0;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+/* =====================================
+   BUTTONS
+===================================== */
+
+.error-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 13px;
+    flex-wrap: wrap;
+}
+
+.home-button,
+.back-button {
+    min-height: 47px;
+    padding: 0 23px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+
+    border-radius: 10px;
+
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+/* Home Button */
+
+.home-button {
+    color: #151515;
+
+    background: linear-gradient(
+        110deg,
+        #ffffff,
+        #FF7A00
+    );
+
+    border: 1px solid transparent;
+}
+
+.home-button:hover {
+    transform: translateY(-3px);
+
+    box-shadow:
+        0 8px 25px rgba(255, 122, 0, 0.22);
+}
+
+.home-button span {
+    font-size: 18px;
+}
+
+/* Go Back Button */
+
+.back-button {
+    color: #e0dfe4;
+
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.back-button:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 122, 0, 0.35);
+
+    transform: translateY(-3px);
+}
+
+/* =====================================
+   CARD FOOTER
+===================================== */
+
+.error-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+
+    margin-top: 43px;
+
+    color: #77767e;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.error-footer span:first-child,
+.error-footer span:nth-child(2) {
+    color: #ffffff;
+}
+
+.footer-separator {
+    color: #FF7A00;
+    margin: 0 4px;
+}
+
+/* =====================================
+   TABLET
+===================================== */
+
+@media (max-width: 900px) {
+
+    .site-header {
+        padding: 13px 4%;
+    }
+
+    .top-navigation {
+        gap: 20px;
+    }
+}
+
+/* =====================================
+   MOBILE
+===================================== */
+
+@media (max-width: 600px) {
+
+    /* Header */
+
+    .site-header {
+        min-height: 72px;
+        padding: 12px 5%;
+    }
+
+    #logo {
+        width: 42px;
+        height: 42px;
+    }
+
+    .brand-text h1 {
+        font-size: 22px;
+    }
+
+    .mobile-menu-btn {
+        display: block;
+    }
+
+    /* Mobile Navigation Dropdown */
+
+/* Mobile Navigation Dropdown */
+
+.top-navigation {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    left: auto;
+
+    width: 200px;
+    margin: 0;
+    padding: 8px;
+
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+
+    background: #16151a;
+
+    border: 1px solid #333139;
+    border-radius: 10px;
+
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+
+    z-index: 1001;
+}
+
+.top-navigation.active {
+    display: flex;
+}
+
+.top-navigation a {
+    display: block;
+    padding: 13px;
+
+    color: #aaa9b0;
+    font-size: 14px;
+    text-decoration: none;
+
+    transition: color 0.2s ease;
+}
+
+.top-navigation a:hover {
+    color: #ffffff;
+}
+
+    /* Main Container */
+
+    .error-container {
+        min-height: calc(100vh - 72px);
+        padding: 45px 18px;
+    }
+
+    /* Glass Card */
+
+    .error-card {
+        padding: 45px 23px 30px;
+        border-radius: 19px;
+    }
+
+    /* 404 */
+
+    .error-number {
+        letter-spacing: -7px;
+    }
+
+    /* Description */
+
+    .error-description {
+        font-size: 13px;
+    }
+
+    /* Buttons */
+
+    .error-actions {
+        flex-direction: column;
+    }
+
+    .home-button,
+    .back-button {
+        width: 100%;
+    }
+
+    /* Footer */
+
+    .error-footer {
+        margin-top: 34px;
+        font-size: 8px;
+        letter-spacing: 1.5px;
+    }
+}
