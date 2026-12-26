@@ -150,7 +150,7 @@ button {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 12px;
+    gap: 4px;
     white-space: nowrap;
 }
 
