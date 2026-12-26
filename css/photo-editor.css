@@ -146,6 +146,44 @@ button {
     gap: 10px;
 }
 
+.header-brand {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    white-space: nowrap;
+}
+
+.editor-logo {
+    height: 36px;
+    width: 36px;
+    flex-shrink: 0;
+    object-fit: contain;
+    display: block;
+}
+
+.brand-name {
+    display: inline-flex;
+    align-items: center;
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1;
+}
+
+.brand-photo {
+    background: linear-gradient(180deg, #FFB800 0%, #FF7A00 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.brand-grill {
+    color: #FFFFFF;
+}
+
+
+
 #export-btn {
     height: 36px;
     min-width: 88px;

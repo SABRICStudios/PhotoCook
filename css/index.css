@@ -57,6 +57,59 @@ header {
     letter-spacing: -0.5px;
 }
 
+header {
+    display: flex;
+    align-items: center;
+    padding: 14px 24px;
+    background-color: #16151A; /* seamlessly matches the logo bg */
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+#logo {
+    height: 52px;
+    width: 52px;
+    object-fit: contain;
+    display: block;
+}
+
+.brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1;
+}
+
+#name {
+    margin: 0;
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+}
+
+.brand-photo {
+    background: linear-gradient(180deg, #FFB800 0%, #FF7A00 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.brand-grill {
+    color: #FFFFFF;
+}
+
+.brand-tagline {
+    margin: 4px 0 0 0;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    color: #9CA3AF;
+    text-transform: uppercase;
+}
+
 /* =====================================
    CANVAS SELECTION
 ===================================== */
@@ -504,6 +557,13 @@ header {
     transform: translateY(-2px);
 }
 
+.feedback-website-field {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
 /* =====================================
    TABLET
 ===================================== */

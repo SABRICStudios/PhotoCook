@@ -4,11 +4,19 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>PhotoGrill</title>
+        <link rel="icon" href="images/favicon/favicon.png">
         <link rel="stylesheet" href="css/index.css">
     </head>
     <body>
         <header>
-            <h1 id="name">PhotoGrill</h1>
+            <div class="brand">
+                <img src="images/logo/logo.png" alt="PhotoGrill Logo" id="logo">
+                <div class="brand-text">
+                    <h1 id="name">
+                        <span class="brand-photo">Photo</span><span class="brand-grill">Grill</span>
+                    </h1>
+                </div>
+            </div>
         </header>
         <div id="canvas_selection_title">
             <h3><b>Select Canvas Size</b></h3>
@@ -163,20 +171,25 @@
         <div id="feedback_and_suggestion">
             <div class="form_group">
                 <label for="user_name">Name :</label>
-                <input id="user_name" placeholder="Enter your name">
+                <input id="user_name" type="text" placeholder="Enter your name" required>
             </div>
 
             <div class="form_group">
                 <label for="email">Email :</label>
-                <input id="email" type="email" placeholder="Your email address">
+                <input id="email" type="email" placeholder="Your Gmail address" autocomplete="email" inputmode="email" required >
             </div>
 
              <div class="form_group">
                 <label for="feedback">Feedback :</label>
-                <textarea id="feedback" placeholder="Feedback & Suggestion"></textarea>
+                <textarea id="feedback" placeholder="Feedback & Suggestion" required></textarea>
+            </div>
+            <div class="feedback-website-field" aria-hidden="true">
+                <input type="text" id="feedback_website" name="website" tabindex="-1" autocomplete="off" >
             </div>
             <button id="submit">Submit Feedback</button>
+            <p id="feedback_status" role="status" aria-live="polite"></p>
         </div>
         <script src="javascript/canvas-selection.js"></script>
+        <script src="javascript/feedback.js"></script>
     </body>
 </html>
