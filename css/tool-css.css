@@ -5617,3 +5617,161 @@
 #curves-sub-toolbar .curves-remove-btn:active {
     transform: scale(0.96);
 }
+
+/* =========================================================
+   PHOTO GRILL — DESKTOP LAYOUT ADJUSTMENTS
+   Keep this section at the very end of the stylesheet.
+   These rules apply only to desktop-sized screens.
+   Existing mobile and tablet styles remain unchanged.
+========================================================= */
+
+@media (min-width: 1024px) {
+    /* Dock only tool sub-toolbar overlays on the left (clear of left rail) */
+    #crop-sub-toolbar,
+    #text-sub-toolbar,
+    #adjust-sub-toolbar,
+    #bg-sub-toolbar,
+    #photocookFilterPanel,
+    .transform-tb-panel,
+    #color-grading-sub-toolbar,
+    #curves-sub-toolbar,
+    #selection-sub-toolbar.selection-floating-panel {
+        left: var(--editor-left-offset, 328px);
+        right: auto;
+        bottom: 20px;
+        transform: none;
+        width: min(520px, calc(100vw - var(--editor-left-offset, 328px) - 36px));
+        max-width: calc(100vw - var(--editor-left-offset, 328px) - 36px);
+        border: 1px solid #38383f;
+        border-radius: 14px;
+        box-shadow: 0 18px 55px rgba(0, 0, 0, 0.42);
+        box-sizing: border-box;
+    }
+
+    /* Keep filter panel closed/open transitions from re-introducing translateY */
+    #photocookFilterPanel:not(.open) {
+        transform: translateY(15px);
+    }
+
+    #photocookFilterPanel.open {
+        transform: none;
+    }
+
+    /* Per-tool sizing while staying pinned to the left */
+    #crop-sub-toolbar {
+        width: min(540px, calc(100vw - var(--editor-left-offset, 328px) - 36px));
+        padding: 16px 20px;
+        gap: 10px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    #crop-sub-toolbar button {
+        height: 40px;
+        border-radius: 8px;
+    }
+
+    #text-sub-toolbar {
+        width: min(620px, calc(100vw - var(--editor-left-offset, 328px) - 36px));
+        max-height: min(680px, calc(100vh - 120px));
+        padding: 18px 20px;
+        gap: 14px;
+        overflow-y: auto;
+    }
+
+    #adjust-sub-toolbar {
+        width: min(600px, calc(100vw - var(--editor-left-offset, 328px) - 36px));
+        max-height: min(620px, calc(100vh - 120px));
+        padding: 16px 20px;
+        overflow: hidden;
+    }
+
+    #bg-sub-toolbar:not(.bg-floating-manual) {
+        width: min(640px, calc(100vw - var(--editor-left-offset, 328px) - 36px));
+        height: min(520px, calc(100vh - 120px));
+        max-height: calc(100vh - 120px);
+    }
+
+    #photocookFilterPanel {
+        width: min(760px, calc(100vw - var(--editor-left-offset, 328px) - 36px));
+        max-height: min(440px, calc(100vh - 120px));
+        overflow: hidden;
+    }
+
+    .transform-tb-panel {
+        width: min(600px, calc(100vw - var(--editor-left-offset, 328px) - 36px));
+        padding: 18px 20px;
+        gap: 16px;
+    }
+
+    #color-grading-sub-toolbar {
+        top: 84px;
+        bottom: 20px;
+        width: min(780px, calc(100vw - var(--editor-left-offset, 328px) - 36px));
+        max-height: calc(100vh - 104px);
+        border-radius: 16px;
+    }
+
+    #curves-sub-toolbar {
+        top: 84px;
+        bottom: auto;
+        width: min(500px, calc(100vw - var(--editor-left-offset, 328px) - 36px));
+        max-height: calc(100vh - 104px) !important;
+        border-radius: 16px;
+    }
+
+    #selection-sub-toolbar.selection-floating-panel {
+        top: 84px;
+        bottom: auto;
+        width: min(340px, calc(100vw - var(--editor-left-offset, 328px) - 36px));
+        max-height: calc(100vh - 104px);
+    }
+
+    /* Consistent controls and focus states */
+    #crop-sub-toolbar button,
+    #text-sub-toolbar button,
+    #adjust-sub-toolbar button,
+    #bg-sub-toolbar button,
+    #photocookFilterPanel button,
+    .transform-tb-panel button,
+    #color-grading-sub-toolbar button,
+    #curves-sub-toolbar button {
+        transition: background-color 0.18s ease, border-color 0.18s ease,
+                    color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    #crop-sub-toolbar button:focus-visible,
+    #text-sub-toolbar button:focus-visible,
+    #adjust-sub-toolbar button:focus-visible,
+    #bg-sub-toolbar button:focus-visible,
+    #photocookFilterPanel button:focus-visible,
+    .transform-tb-panel button:focus-visible,
+    #color-grading-sub-toolbar button:focus-visible,
+    #curves-sub-toolbar button:focus-visible {
+        outline: 2px solid #b8b8c2;
+        outline-offset: 2px;
+    }
+}
+
+/* Medium desktop and small laptop screens */
+@media (min-width: 768px) and (max-width: 1023px) {
+
+    #crop-sub-toolbar,
+    #text-sub-toolbar,
+    #adjust-sub-toolbar,
+    #bg-sub-toolbar,
+    #photocookFilterPanel,
+    .transform-tb-panel {
+        width: min(760px, calc(100vw - 48px));
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        border: 1px solid #38383f;
+        border-radius: 12px;
+        box-shadow: 0 14px 40px rgba(0, 0, 0, .36);
+    }
+
+    #color-grading-sub-toolbar,
+    #curves-sub-toolbar {
+        width: min(760px, calc(100vw - 48px));
+    }
+}

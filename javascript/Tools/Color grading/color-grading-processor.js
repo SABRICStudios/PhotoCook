@@ -796,38 +796,6 @@ window.PhotoCookColorGradingProcessor = (() => {
             originalHeight
         );
 
-        for (const region of regions) {
-            const regionalState = cloneState(region.grading);
-
-            // Even an Original region must be composited.
-            // Otherwise global grading would leak into that region.
-            const regionalResult = hasChanges(regionalState)
-                ? renderPass(
-                    layer,
-                    workingSource,
-                    regionalState,
-                    renderSize.width,
-                    renderSize.height
-                )
-                : workingSource;
-
-            const maskCanvas = createRegionMaskCanvas(
-                region.mask,
-                originalWidth,
-                originalHeight,
-                renderSize.width,
-                renderSize.height
-            );
-
-            if (!maskCanvas) continue;
-
-            result = compositeRegion(
-                result,
-                regionalResult,
-                maskCanvas
-            );
-        }
-
 
         for (const region of regions) {
             const regionalState = cloneState(region.grading);

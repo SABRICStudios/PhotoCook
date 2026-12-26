@@ -1,124 +1,132 @@
-body{
+
+/* =====================================
+   PhotoGrill — Main Page
+===================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+html {
     margin: 0;
     padding: 0;
-    background-color: #0f0f11;
-
     overflow-x: hidden;
     overflow-y: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
+    scrollbar-gutter: auto !important;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
 }
 
 html::-webkit-scrollbar,
 body::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
 }
 
-/*<Header>*/
-
-header{
-    height: 7vh;
-    width: 100%;
-    background-color: #16151a;
-    color: white;
-    display: flex;
-    align-items: center;
-    border-bottom: 2px solid #29282d;
-}
-#name{
+body {
     margin: 0;
+    padding: 0;
+    width: 100%;
+    background: #0f0f11;
+    color: #ffffff;
+    font-family: Arial, Helvetica, sans-serif;
+    overflow-x: hidden;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
 }
 
-/*</header>*/
+/* =====================================
+   HEADER
+===================================== */
 
-/*Canvas selection area*/
-
-#canvas_selection_title{
-    color: white;
-    width: 95vw;
-    margin: auto;
-    padding-left: 5px;
-}
-
-#canvas_selection_area{
-    color: white;
-    font-size: 80%;
-    padding-left: 6%;
-    margin-top: 10px;
-    padding-top: 10px;
-    padding-bottom: 10px;
-    margin-bottom: 10px;
-
-
-}
-
-#canvas_size_cards{
+header {
+    width: 100%;
+    min-height: 68px;
+    padding: 0 5%;
+    background: #16151a;
+    border-bottom: 1px solid #29282d;
     display: flex;
-    gap: 15px;
-    padding-bottom: 10px;
-
-    overflow-x: auto;
-    white-space: nowrap;
-    scrollbar-width: none;
-    -ms-overflow-style: none; 
-
-    cursor: grab; 
-    user-select: none;
-
-}
-
-#canvas_size_card.active{
-    cursor: grabbing;
-}
-
-#canvas_size_cards::-webkit-scrollbar {
-    display: none;
-}
-
-#canvas_size_cards > div{
-    height: 15vh;
-    width: 40vw;
-    display: flex;
-    background-color: #17161b;
-    border: 2px solid #29282d;
-    border-radius: 8px;
-    outline: none;
-
-    display: flex;
-    flex-direction: column;
     align-items: center;
-    padding: 10px;
-    box-sizing: border-box;
-    flex-shrink: 0;
 }
-#canvas_size_cards > div > p{
-    margin-top: auto;
-    margin-bottom: 0;
+
+#name {
+    margin: 0;
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+/* =====================================
+   CANVAS SELECTION
+===================================== */
+
+#canvas_selection_title {
+    width: 90%;
+    max-width: 1150px;
+    margin: 35px auto 12px;
+}
+
+#canvas_selection_title h3 {
+    margin: 0;
+    font-size: 19px;
+}
+
+#canvas_selection_area {
+    width: 90%;
+    max-width: 1150px;
+    margin: auto;
+    padding: 15px 0 25px;
+    color: #ffffff;
+}
+
+#canvas_size_cards {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+    width: 100%;
+    padding-bottom: 5px;
 }
 
 .canvas_card {
-    height: 18vh;
-    min-width: 130px;
-    background-color: #17161b;
-    border: 2px solid #29282d;
+    min-width: 0;
+    min-height: 155px;
+    padding: 20px 12px;
+    background: #17161b;
+    border: 1px solid #29282d;
     border-radius: 12px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 15px;
-    box-sizing: border-box;
-    flex-shrink: 0;
-    color: #888891;
+    color: #9999a3;
     cursor: pointer;
-    transition: all 0.2s ease;
+    user-select: none;
+    transition: background 0.2s ease,
+                border-color 0.2s ease,
+                color 0.2s ease,
+                transform 0.2s ease;
 }
-#canvas_size_cards > div.active,
-.canvas_card.active {
-    border-color: #ffffff;
+
+.canvas_card:hover {
+    background: #1e1d23;
+    border-color: #66666f;
     color: #ffffff;
+    transform: translateY(-3px);
+}
+
+.canvas_card.active,
+#canvas_size_cards > div.active {
+    background: #202025;
+    border: 2px solid #ffffff;
+    color: #ffffff;
+}
+
+.canvas_card p {
+    margin: auto 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
 }
 
 .ratio_preview {
@@ -129,25 +137,67 @@ header{
     justify-content: center;
     font-size: 9px;
     font-weight: 600;
-    margin-bottom: 12px;
+    margin-bottom: 18px;
 }
 
+.freesize_F_S,
+.square_1_1 {
+    width: 34px;
+    height: 34px;
+}
 
+.portrait_4_5 {
+    width: 28px;
+    height: 35px;
+}
 
-/* Custom Size Container */
+.landscape_16_9 {
+    width: 42px;
+    height: 24px;
+}
+
+.portrait_9_16 {
+    width: 21px;
+    height: 38px;
+}
+
+#canvas_selection_btn {
+    display: block;
+    margin: 22px 0 0 auto;
+    padding: 11px 23px;
+    background: #ffffff;
+    color: #0f0f11;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease,
+                transform 0.2s ease;
+}
+
+#canvas_selection_btn:hover {
+    background: #dcdce0;
+    transform: translateY(-2px);
+}
+
+/* =====================================
+   CUSTOM CANVAS MODAL
+===================================== */
 
 .modal_overlay {
     display: none;
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background-color: rgba(0, 0, 0, 0.75); /* Dims the background */
-    backdrop-filter: blur(4px); /* Professional frosted effect */
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
     z-index: 1000;
     justify-content: center;
     align-items: center;
+    padding: 15px;
 }
 
 .modal_overlay.active {
@@ -155,57 +205,59 @@ header{
 }
 
 .freesize-canvas {
-    width: 90%;
-    max-width: 400px;
-    margin: auto;
-    padding: 20px;
-    background-color: #17161b;
-    border: 2px solid #29282d;
-    border-radius: 12px;
+    width: 100%;
+    max-width: 420px;
+    padding: 25px;
+    background: #17161b;
+    border: 1px solid #34333a;
+    border-radius: 14px;
     color: #ffffff;
-    box-sizing: border-box;
     text-align: center;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.8);
+    box-shadow: 0 15px 45px rgba(0, 0, 0, 0.6);
     animation: fadeIn 0.2s ease-out;
-    
+}
+
+.freesize-canvas > h3 {
+    margin: 0 0 25px;
+    font-size: 19px;
 }
 
 #input-area-F-S {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 14px;
 }
 
 #input-area-F-S > div {
     display: flex;
-    gap: 5px;
-    align-items: flex-start;
-    margin-bottom: 15px;
+    align-items: center;
+    gap: 12px;
 }
 
 #input-area-F-S label {
-    width: 100px;
-    font-size: 14px;
-    padding-top: 6px;
+    width: 75px;
     flex-shrink: 0;
-    color: #ffffff;
+    color: #c5c5cc;
+    font-size: 14px;
     text-align: left;
 }
 
 #input-area-F-S input {
     flex: 1;
     min-width: 0;
-    box-sizing: border-box;
-    padding: 8px;
+    padding: 11px;
+    background: #0f0f11;
     color: #ffffff;
-    border-radius: 6px;
-    border: 2px solid #29282d;
-    background-color: #0f0f11;
+    border: 1px solid #34333a;
+    border-radius: 7px;
     outline: none;
     font-family: inherit;
     font-size: 14px;
 }
 
+#input-area-F-S input:focus {
+    border-color: #ffffff;
+}
 
 #input-area-F-S input::-webkit-outer-spin-button,
 #input-area-F-S input::-webkit-inner-spin-button {
@@ -213,49 +265,41 @@ header{
     margin: 0;
 }
 
-.freesize-canvas > h3{
-    text-align: center;
-    color: #ffffff; 
-    margin-top: 0;   
-    margin-bottom: 20px;
-}
-
 .freesize-canvas > .modal_btn_container {
     display: flex;
-    gap: 10px;
     justify-content: flex-end;
-    margin-top: 20px;
+    gap: 10px;
+    margin-top: 25px;
 }
 
 .freesize-canvas #custom-dimension-apply-btn,
 .freesize-canvas #cd-cancle-btn {
-    padding: 8px 16px;
+    padding: 10px 16px;
     border: none;
-    border-radius: 8px;
+    border-radius: 7px;
+    font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    font-size: 13px;
-    margin: 0;
 }
 
 #custom-dimension-apply-btn {
-    background-color: #ffffff;
+    background: #ffffff;
     color: #0f0f11;
 }
 
 #cd-cancle-btn {
-    background-color: #29282d;
+    background: #29282d;
     color: #ffffff;
 }
 
 #cd-cancle-btn:hover {
-    background-color: #3b3a42;
+    background: #3b3a42;
 }
 
 @keyframes fadeIn {
     from {
         opacity: 0;
-        transform: scale(0.95);
+        transform: scale(0.96);
     }
     to {
         opacity: 1;
@@ -263,152 +307,337 @@ header{
     }
 }
 
-.freesize_F_S {
-    width: 28px;
-    height: 28px;
+/* =====================================
+   INFORMATION SECTIONS
+===================================== */
+
+#basic_info {
+    width: 90%;
+    max-width: 1150px;
+    margin: 30px auto;
+    color: #ffffff;
 }
 
-.square_1_1 {
-    width: 28px;
-    height: 28px;
+.info-section {
+    width: 100%;
+    margin: 22px 0;
+    padding: 25px;
+    background: #17161b;
+    border: 1px solid #29282d;
+    border-radius: 12px;
 }
 
-.portrait_4_5 {
-    width: 24px;
-    height: 30px;
+.info-section > h2 {
+    margin: 0 0 22px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
 }
 
-.landscape_16_9 {
-    width: 36px;
-    height: 20px;
+/* =====================================
+   HOW TO USE
+===================================== */
+
+.guide-content {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
 }
 
-.portrait_9_16 {
-    width: 18px;
-    height: 32px;
+.guide-step {
+    min-height: 135px;
+    padding: 19px;
+    background: #0f0f11;
+    border: 1px solid #29282d;
+    border-radius: 9px;
+    transition: border-color 0.2s ease,
+                transform 0.2s ease;
 }
 
-#canvas_selection_btn{
-    background-color: #ffffff;
-    color: #0f0f11;
-    border: none;
-    outline: none;
-    border-radius: 8px;
-    padding: 8px 11px;
-    font-weight: 600;
+/* =====================================
+   CANVAS SIZE GUIDE
+===================================== */
+
+.canvas-guide-content {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.canvas-guide-item {
+    min-height: 120px;
+    padding: 18px;
+    background: #0f0f11;
+    border: 1px solid #29282d;
+    border-radius: 9px;
+    transition: border-color 0.2s ease,
+                transform 0.2s ease;
+}
+
+/* =====================================
+   FAQ
+===================================== */
+
+.faq-content {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.faq-item {
+    min-height: 145px;
+    padding: 19px;
+    background: #0f0f11;
+    border: 1px solid #29282d;
+    border-radius: 9px;
+    transition: border-color 0.2s ease,
+                transform 0.2s ease;
+}
+
+.guide-step:hover,
+.canvas-guide-item:hover,
+.faq-item:hover {
+    border-color: #55545c;
+    transform: translateY(-2px);
+}
+
+.guide-step h3,
+.canvas-guide-item h3,
+.faq-item h3 {
+    margin: 0 0 10px;
+    color: #ffffff;
+    font-size: 15px;
+    line-height: 1.4;
+}
+
+.guide-step p,
+.canvas-guide-item p,
+.faq-item p {
+    margin: 0;
+    color: #a5a5ae;
     font-size: 13px;
-    cursor: pointer;
-    display: block;
-    margin-top: 20px;
-    margin-left: auto;
-    margin-right: 10px;
-
+    line-height: 1.7;
 }
 
-
-/* end of canvas selection area */
-
-#basic_info{
-    color: white;
-    width: 95vw;
-    margin: auto;
-    padding-left: 5px;
-}
-
-#guide{
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    width: 95vw;
-    background-color: #17161b;
-    border: 2px solid #29282d;
-    border-radius: 7px;
-    margin: auto;
-    margin-top: 5px;
-    padding: 20px;
-    box-sizing: border-box;
-}
-
-
-
-/* feedback and suggestion area */
+/* =====================================
+   FEEDBACK SECTION
+===================================== */
 
 #feedback_section_title {
-    color: white;
-    width: 95vw;
-    margin: auto;
-    padding-left: 5px;
+    width: 90%;
+    max-width: 1150px;
+    margin: 35px auto 12px;
 }
 
-#feedback_and_suggestion{
+#feedback_section_title h3 {
+    margin: 0;
+    font-size: 19px;
+}
+
+#feedback_and_suggestion {
+    width: 90%;
+    max-width: 800px;
+    margin: 0 auto 45px;
+    padding: 25px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    width: 95vw;
-    background-color: #17161b;
-    border: 2px solid #29282d;
-    border-radius: 7px;
-    margin: auto;
-    margin-top: 5px;
-    padding: 20px;
-    box-sizing: border-box;
+    gap: 16px;
+    background: #17161b;
+    border: 1px solid #29282d;
+    border-radius: 12px;
 }
 
-#feedback_and_suggestion > div{
+.form_group {
     display: flex;
-    align-items: flex-start;
-    gap: 10px;
-}
-
-.form_group{
-    display: flex;
-    gap: 5px;
-    align-items: flex-start;
-    margin-bottom: 15px;
-    
+    flex-direction: column;
+    gap: 8px;
 }
 
 .form_group label {
-    width: 100px;
-    font-size: 14px;
-    padding-top: 6px;
-    flex-shrink: 0;
-    color: #ffffff;
+    color: #d0d0d6;
+    font-size: 13px;
+    font-weight: 600;
 }
 
 .form_group > input,
-.form_group > textarea{
-    flex: 1;
-    gap: 5px;
+.form_group > textarea {
+    width: 100%;
     min-width: 0;
-    box-sizing: border-box;
-    padding: 8px;
+    padding: 12px;
+    background: #0f0f11;
     color: #ffffff;
-    border-radius: 6px;
-    border: 2px solid #29282d;
-    background-color: #0f0f11;
+    border: 1px solid #34333a;
+    border-radius: 7px;
     outline: none;
     font-family: inherit;
     font-size: 14px;
+    transition: border-color 0.2s ease;
+}
+
+.form_group > input:focus,
+.form_group > textarea:focus {
+    border-color: #ffffff;
 }
 
 .form_group > textarea {
-    height: 80px;
-
-    resize: none;
+    height: 110px;
+    resize: vertical;
 }
 
-#submit{
-    background-color: #ffffff;
+#submit {
+    align-self: flex-end;
+    margin-top: 5px;
+    padding: 11px 24px;
+    background: #ffffff;
     color: #0f0f11;
     border: none;
-    outline: none;
     border-radius: 8px;
-    padding: 10px 22px;
-    font-weight: 600;
     font-size: 13px;
+    font-weight: 700;
     cursor: pointer;
-    display: block;
-    margin-left: auto;
-    margin-top: 20px;
+    transition: background 0.2s ease,
+                transform 0.2s ease;
+}
+
+#submit:hover {
+    background: #dcdce0;
+    transform: translateY(-2px);
+}
+
+/* =====================================
+   TABLET
+===================================== */
+
+@media (max-width: 900px) {
+
+    #canvas_size_cards {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .guide-content {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .canvas-guide-content {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .faq-content {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* =====================================
+   MOBILE
+===================================== */
+
+@media (max-width: 600px) {
+
+    header {
+        min-height: 58px;
+        padding: 0 5%;
+    }
+
+    #name {
+        font-size: 22px;
+    }
+
+    #canvas_selection_title,
+    #canvas_selection_area,
+    #basic_info,
+    #feedback_section_title,
+    #feedback_and_suggestion {
+        width: 92%;
+    }
+
+    #canvas_selection_title {
+        margin-top: 25px;
+    }
+
+    #canvas_size_cards {
+        display: flex;
+        gap: 12px;
+        overflow-x: auto;
+        padding: 3px 2px 12px;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        cursor: grab;
+    }
+
+    #canvas_size_cards::-webkit-scrollbar {
+        display: none;
+    }
+
+    .canvas_card {
+        min-width: 125px;
+        min-height: 140px;
+    }
+
+    #canvas_selection_btn {
+        margin-top: 12px;
+    }
+
+    #basic_info {
+        margin-top: 15px;
+    }
+
+    .info-section {
+        padding: 18px;
+        margin: 16px 0;
+    }
+
+    .info-section > h2 {
+        font-size: 18px;
+        margin-bottom: 17px;
+    }
+
+    .guide-content,
+    .canvas-guide-content,
+    .faq-content {
+        grid-template-columns: 1fr;
+        gap: 11px;
+    }
+
+    .guide-step,
+    .canvas-guide-item,
+    .faq-item {
+        min-height: auto;
+        padding: 16px;
+    }
+
+    #feedback_and_suggestion {
+        padding: 18px;
+    }
+
+    #feedback_section_title {
+        margin-top: 25px;
+    }
+}
+
+/* =====================================
+   SMALL MOBILE
+===================================== */
+
+@media (max-width: 360px) {
+
+    .canvas_card {
+        min-width: 112px;
+    }
+
+    .info-section {
+        padding: 14px;
+    }
+
+    .freesize-canvas {
+        padding: 18px;
+    }
+
+    .freesize-canvas > .modal_btn_container {
+        flex-direction: column-reverse;
+    }
+
+    .freesize-canvas #custom-dimension-apply-btn,
+    .freesize-canvas #cd-cancle-btn {
+        width: 100%;
+    }
 }

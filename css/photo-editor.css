@@ -1,9 +1,30 @@
-body{
+/* =========================================================
+   GLOBAL PAGE
+========================================================= */
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
     margin: 0;
     padding: 0;
-    background-color: #0f0f11;
-    overflow-x: hidden;
-    overflow-y: auto;
+}
+
+html {
+    overflow: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+body {
+    background: #0f0f11;
+    color: #ffffff;
+    overflow: hidden;
+    font-family: inherit;
     scrollbar-width: none;
     -ms-overflow-style: none;
 }
@@ -15,66 +36,344 @@ body::-webkit-scrollbar {
     height: 0;
 }
 
-/*header*/
-header {
-    height: 7vh;
+button {
+    font-family: inherit;
+}
+
+/* =========================================================
+   PHOTOGRILL — PROFESSIONAL EDITOR HEADER
+========================================================= */
+
+#editor-header {
+    position: relative;
+    z-index: 950;
+
     width: 100%;
-    background-color: #16151a;
-    color: white;
+    height: 62px;
+    min-height: 62px;
+
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 15px;
-    box-sizing: border-box;
-    border-bottom: 2px solid #29282d;
+
+    padding: 0 22px;
+
+    background: #18181c;
+    color: #ffffff;
+    border-bottom: 1px solid #303036;
+}
+
+.header-left {
+    min-width: 0;
+
+    display: flex;
+    align-items: center;
+    gap: 15px;
 }
 
 #back-btn {
-    background-color: transparent;
-    color: #6e6d7a;
-    border: none;
-    outline: none;
-    border-radius: 6px;
-    padding: 5px; 
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+
     display: flex;
     align-items: center;
     justify-content: center;
+
+    padding: 0;
+
+    background: #25252b;
+    color: #c7c7cf;
+
+    border: 1px solid #393940;
+    border-radius: 9px;
+
     cursor: pointer;
-    transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, transform 0.1s ease;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.15s ease;
+
+    -webkit-tap-highlight-color: transparent;
 }
 
 #back-btn svg {
-    width: 16px; 
-    height: 16px;
+    width: 18px;
+    height: 18px;
+    stroke-width: 2;
 }
 
 #back-btn:hover {
+    background: #35353d;
+    border-color: #505059;
     color: #ffffff;
-    background-color: #17161b;
 }
 
 #back-btn:active {
-    transform: scale(0.92);
+    transform: scale(0.94);
+}
+
+.header-brand {
+    min-width: 0;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+}
+
+.brand-name {
+    color: #f5f5f6;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    line-height: 1.1;
+}
+
+.brand-subtitle {
+    color: #85858f;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.6px;
+    line-height: 1.2;
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 
 #export-btn {
-    background-color: #ffffff;
-    color: #0f0f11;
-    border: none;
-    outline: none;
-    border-radius: 8px;
-    padding: 8px 16px;
-    font-weight: 600;
-    font-size: 13px;
+    height: 36px;
+    min-width: 88px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    padding: 0 17px;
+
+    background: #eeeeef;
+    color: #17171b;
+
+    border: 1px solid #eeeeef;
+    border-radius: 9px;
+
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+
     cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.15s ease;
+
+    -webkit-tap-highlight-color: transparent;
 }
 
-/*header ends*/
+#export-btn svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2;
+}
 
-/*Tool bar*/
+#export-btn:hover {
+    background: #d4d4d8;
+    border-color: #d4d4d8;
+}
+
+#export-btn:active {
+    transform: scale(0.96);
+}
 
 /* =========================================================
-   PhotoCook — Fixed Add Image + Scrollable Toolbar
+   PHOTOGRILL — EDITOR CONTROL BAR
+========================================================= */
+
+#canvas-zoom-controls {
+    position: relative;
+    top: auto;
+    right: auto;
+    left: auto;
+
+    z-index: 10;
+
+    width: 100%;
+    height: 58px;
+    min-height: 58px;
+    flex: 0 0 58px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 8px;
+    padding: 0 14px;
+
+    box-sizing: border-box;
+
+    background: #17171b;
+    border-bottom: 1px solid #303036;
+
+    overflow: hidden;
+
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+#canvas-zoom-controls::-webkit-scrollbar {
+    display: none;
+}
+
+.editor-control-group {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.control-divider {
+    width: 1px;
+    height: 25px;
+    flex: 0 0 1px;
+    background: #36363d;
+}
+
+#canvas-zoom-controls button {
+    min-width: 36px;
+    height: 36px;
+    flex: 0 0 auto;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+
+    padding: 0 10px;
+
+    background: transparent;
+    color: #a2a2ac;
+
+    border: 1px solid transparent;
+    border-radius: 8px;
+
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+
+    cursor: pointer;
+
+    transition:
+        background 0.18s ease,
+        color 0.18s ease,
+        border-color 0.18s ease,
+        transform 0.15s ease;
+
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#canvas-zoom-controls button svg {
+    width: 17px;
+    height: 17px;
+    flex: 0 0 auto;
+    stroke-width: 1.9;
+}
+
+#canvas-zoom-controls button span {
+    pointer-events: none;
+}
+
+#canvas-zoom-controls button:hover {
+    background: #29292f;
+    color: #ffffff;
+}
+
+#canvas-zoom-controls button.active {
+    background: #303038;
+    color: #ffffff;
+    border-color: #484851;
+}
+
+#canvas-zoom-controls button:active {
+    transform: scale(0.94);
+}
+
+#canvas-zoom-controls button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    transform: none;
+}
+
+#zoom-level {
+    min-width: 48px;
+
+    color: #e2e2e7;
+
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================
+   MAIN CANVAS WORKSPACE
+========================================================= */
+
+#canvas-workspace {
+    position: relative;
+
+    width: 100%;
+    height: calc(100vh - 208px);
+    height: calc(100dvh - 208px);
+    min-height: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    overflow: hidden;
+    touch-action: none;
+    background: #0f0f11;
+}
+
+#canvas-viewport {
+    position: relative;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    transform-origin: center center;
+    will-change: transform;
+}
+
+#canvas {
+    display: block;
+
+    width: auto;
+    height: auto;
+
+    max-width: none;
+    max-height: none;
+
+    margin: 0;
+
+    background-color: #ffffff;
+    object-fit: fill;
+
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* =========================================================
+   PHOTOGRILL — BOTTOM EDITOR TOOLBAR
 ========================================================= */
 
 #toolbar {
@@ -82,82 +381,92 @@ header {
     bottom: 0;
     left: 0;
 
+    z-index: 900;
+
     width: 100%;
-    height: 10vh;
-    min-height: 70px;
+    height: 88px;
 
     display: flex;
     align-items: center;
-    justify-content: flex-start;
 
-    background-color: #16151a;
-    border-top: 2px solid #29282d;
+    background: #17171b;
+    border-top: 1px solid #303036;
 
-    box-sizing: border-box;
     overflow: hidden;
-    z-index: 900;
+
+    box-shadow: 0 -5px 25px rgba(0, 0, 0, 0.25);
 }
 
-/* ---------------------------------------------------------
-   Fixed Add Image Button
---------------------------------------------------------- */
-
 #toolbar-add {
-    flex: 0 0 75px;
     height: 100%;
+    flex: 0 0 92px;
 
     display: flex;
     align-items: center;
     justify-content: center;
 
-    background-color: #16151a;
-    border-right: 1px solid #29282d;
-
-    position: relative;
-    z-index: 2;
+    background: #17171b;
+    border-right: 1px solid #303036;
 }
 
 #toolbar-add #add-img {
-    flex: 0 0 auto;
-
-    width: 13vw;
-    max-width: 52px;
-    height: 52px;
-
-    background-color: #0f0f11;
-    color: #ffffff;
-
-    border: 2px solid #29282d;
-    border-radius: 50%;
-
-    font-size: 30px;
-    cursor: pointer;
+    width: 66px;
+    height: 64px;
 
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 5px;
 
-    touch-action: manipulation;
+    background: #25252b;
+    color: #f4f4f5;
+
+    border: 1px solid #414149;
+    border-radius: 12px;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.15s ease;
+
     -webkit-tap-highlight-color: transparent;
 }
 
-/* ---------------------------------------------------------
-   Scrollable Tool Area
---------------------------------------------------------- */
+#toolbar-add #add-img i,
+#toolbar-add #add-img svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 2;
+}
+
+#toolbar-add #add-img span {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+}
+
+#toolbar-add #add-img:hover {
+    background: #34343c;
+    border-color: #656570;
+}
+
+#toolbar-add #add-img:active {
+    transform: scale(0.94);
+}
 
 #toolbar-scroll {
-    flex: 1 1 auto;
     min-width: 0;
     height: 100%;
+    flex: 1 1 auto;
 
     display: flex;
     align-items: center;
-    justify-content: flex-start;
-
     gap: 5px;
-    padding: 0 10px;
 
-    box-sizing: border-box;
+    padding: 0 12px;
 
     overflow-x: auto;
     overflow-y: hidden;
@@ -165,14 +474,14 @@ header {
 
     scrollbar-width: none;
     -ms-overflow-style: none;
-
     -webkit-overflow-scrolling: touch;
-    touch-action: pan-x;
 
     cursor: grab;
 
     user-select: none;
     -webkit-user-select: none;
+
+    touch-action: pan-x;
 }
 
 #toolbar-scroll::-webkit-scrollbar {
@@ -183,168 +492,490 @@ header {
     cursor: grabbing;
 }
 
-/* ---------------------------------------------------------
-   Original Tool Button Appearance
---------------------------------------------------------- */
-
 #toolbar-scroll > button {
-    flex: 0 0 18vw;
+    position: relative;
 
-    width: 18vw;
-    height: 8vh;
+    width: 78px;
+    height: 68px;
+    flex: 0 0 78px;
 
-    background-color: #0f0f11;
-    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
 
-    border: 2px solid #29282d;
-    border-radius: 8px;
+    padding: 6px 4px;
+
+    background: transparent;
+    color: #96969f;
+
+    border: 1px solid transparent;
+    border-radius: 11px;
+
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.15px;
+    white-space: nowrap;
 
     cursor: pointer;
-    pointer-events: auto;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.15s ease;
 
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-
-    white-space: nowrap;
 }
 
-/* ---------------------------------------------------------
-   Mobile Adjustments
---------------------------------------------------------- */
+#toolbar-scroll > button i,
+#toolbar-scroll > button svg {
+    width: 21px;
+    height: 21px;
+    flex: 0 0 auto;
+    stroke-width: 1.8;
+}
+
+#toolbar-scroll > button span {
+    line-height: 1;
+    pointer-events: none;
+}
+
+#toolbar-scroll > button:hover {
+    background: #27272d;
+    color: #ffffff;
+}
+
+#toolbar-scroll > button.active,
+#toolbar-scroll > button.selected,
+#toolbar-scroll > button[aria-pressed="true"] {
+    background: #303038;
+    color: #ffffff;
+    border-color: #484851;
+}
+
+#toolbar-scroll > button.active::after,
+#toolbar-scroll > button.selected::after,
+#toolbar-scroll > button[aria-pressed="true"]::after {
+    content: "";
+
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+
+    width: 17px;
+    height: 2px;
+
+    transform: translateX(-50%);
+
+    background: #ffffff;
+    border-radius: 5px;
+}
+
+#toolbar-scroll > button:active {
+    transform: scale(0.95);
+}
+
+#toolbar-scroll > button:focus-visible,
+#toolbar-add #add-img:focus-visible {
+    outline: 2px solid #b8b8c2;
+    outline-offset: 2px;
+}
+
+/* =========================================================
+   TABLET
+========================================================= */
+
+@media (max-width: 900px) {
+    #toolbar {
+        height: 82px;
+    }
+
+    #toolbar-add {
+        flex-basis: 78px;
+    }
+
+    #toolbar-add #add-img {
+        width: 60px;
+        height: 62px;
+    }
+
+    #toolbar-scroll > button {
+        width: 73px;
+        flex-basis: 73px;
+        height: 65px;
+    }
+
+    #canvas-workspace {
+        height: calc(100vh - 202px);
+        height: calc(100dvh - 202px);
+    }
+}
+
+/* =========================================================
+   MOBILE
+========================================================= */
 
 @media (max-width: 600px) {
+    #editor-header {
+        height: 56px;
+        min-height: 56px;
+        padding: 0 12px;
+    }
+
+    .header-left {
+        gap: 10px;
+    }
+
+    #back-btn {
+        width: 34px;
+        height: 34px;
+        flex-basis: 34px;
+    }
+
+    .brand-name {
+        font-size: 14px;
+    }
+
+    .brand-subtitle {
+        font-size: 9px;
+    }
+
+    #export-btn {
+        height: 34px;
+        min-width: 0;
+        padding: 0 12px;
+        gap: 6px;
+        font-size: 11px;
+    }
+
+    #canvas-zoom-controls {
+        height: 54px;
+        min-height: 54px;
+        flex-basis: 54px;
+
+        gap: 9px;
+        padding: 0 9px;
+    }
+
+    .editor-control-group {
+        gap: 3px;
+    }
+
+    #canvas-zoom-controls button {
+        min-width: 33px;
+        height: 34px;
+        padding: 0 8px;
+        gap: 5px;
+        font-size: 10px;
+    }
+
+    #canvas-zoom-controls button svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    #zoom-level {
+        min-width: 40px;
+        font-size: 11px;
+    }
+
+    .control-divider {
+        height: 22px;
+    }
+
+    #toolbar {
+        height: 76px;
+    }
 
     #toolbar-add {
         flex-basis: 65px;
     }
 
     #toolbar-add #add-img {
-        width: 46px;
-        height: 46px;
+        width: 53px;
+        height: 60px;
+        border-radius: 10px;
+    }
+
+    #toolbar-add #add-img i,
+    #toolbar-add #add-img svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    #toolbar-add #add-img span {
+        font-size: 9px;
+    }
+
+    #toolbar-scroll {
+        gap: 3px;
+        padding: 0 7px;
     }
 
     #toolbar-scroll > button {
-        flex-basis: 18vw;
-        height: 7vh;
+        width: 67px;
+        height: 63px;
+        flex-basis: 67px;
+
+        gap: 6px;
+        border-radius: 9px;
+        font-size: 10px;
+    }
+
+    #toolbar-scroll > button i,
+    #toolbar-scroll > button svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    #canvas-workspace {
+        height: calc(100vh - 186px);
+        height: calc(100dvh - 186px);
     }
 }
 
+/* =========================================================
+   VERY SMALL SCREENS — 380px AND BELOW
+========================================================= */
 
+@media (max-width: 380px) {
+    #editor-header {
+        padding: 0 9px;
+    }
 
-/*canvas*/
+    .header-left {
+        gap: 8px;
+    }
 
-/* Main editor workspace */
+    .brand-name {
+        font-size: 13px;
+    }
 
-#canvas-workspace {
-    position: relative;
-    width: 100%;
-    height: 83vh;
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    touch-action: none;
-}
+    #export-btn {
+        padding: 0 9px;
+    }
 
-#canvas-viewport {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transform-origin: center center;
-    will-change: transform;
-}
-
-
-
-#canvas {
-    display: block;
-    background-color: #ffffff;
-
-    width: auto;
-    height: auto;
-
-    max-width: none;
-    max-height: none;
-
-    margin: 0;
-    object-fit: fill;
-
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-}
-
-/* Canvas Zoom & Pan Controls */
-
-#canvas-zoom-controls {
-    position: absolute;
-    top: 14px;
-    right: 15px;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 6px;
-    background: #16151a;
-    border: 1px solid #29282d;
-    border-radius: 10px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
-}
-
-#canvas-zoom-controls button svg {
-    width: 18px;
-    height: 18px;
-    stroke-width: 1.8;
-}
-
-#canvas-zoom-controls button {
-    min-width: 34px;
-    height: 34px;
-    padding: 0 8px;
-    background: #222126;
-    color: #ffffff;
-    border: 1px solid #343239;
-    border-radius: 6px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    touch-action: manipulation;
-}
-
-#canvas-zoom-controls button:hover {
-    background: #343239;
-}
-
-#canvas-zoom-controls button.active {
-    background: #ffffff;
-    color: #0f0f11;
-}
-
-#zoom-level {
-    min-width: 48px;
-    color: #ffffff;
-    font-size: 12px;
-    font-weight: 600;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 600px) {
     #canvas-zoom-controls {
-        top: 10px;
-        right: 10px;
-        gap: 3px;
-        padding: 4px;
+        width: 100%;
+        height: 50px;
+        min-height: 50px;
+        flex-basis: 50px;
+
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+
+        gap: 0;
+        padding: 0 4px;
+
+        overflow: hidden;
+    }
+
+    .editor-control-group {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        gap: 0;
+        min-width: 0;
+        flex: 0 1 auto;
     }
 
     #canvas-zoom-controls button {
-        min-width: 30px;
-        height: 30px;
-        padding: 0 5px;
-        font-size: 12px;
+        width: 28px;
+        min-width: 28px;
+        height: 32px;
+        flex: 0 0 28px;
+
+        padding: 0;
+        gap: 0;
+
+        justify-content: center;
+    }
+
+    #canvas-zoom-controls button span {
+        display: none;
+    }
+
+    #canvas-zoom-controls button svg {
+        width: 16px;
+        height: 16px;
     }
 
     #zoom-level {
-        min-width: 40px;
-        font-size: 11px;
+        min-width: 32px;
+        font-size: 10px;
+    }
+
+    .control-divider {
+        width: 1px;
+        height: 20px;
+        flex: 0 0 1px;
+        margin: 0 1px;
+    }
+
+    #toolbar-add {
+        flex-basis: 58px;
+    }
+
+    #toolbar-add #add-img {
+        width: 49px;
+    }
+
+    #toolbar-scroll {
+        padding: 0 5px;
+    }
+}
+
+/* =========================================================
+   DESKTOP / PC ONLY (preserves tablet & mobile rules)
+========================================================= */
+
+/* =========================================================
+   DESKTOP / PC ONLY (preserves tablet & mobile rules)
+========================================================= */
+
+/* Mobile & tablet ignore the wrapper */
+#editor-rail {
+    display: contents;
+}
+
+/* =========================================================
+   DESKTOP / PC ONLY (preserves tablet & mobile rules)
+========================================================= */
+
+@media (min-width: 901px) {
+    body {
+        display: grid;
+        grid-template-columns: 92px 220px minmax(0, 1fr);
+        grid-template-rows: 62px minmax(0, 1fr);
+        grid-template-areas:
+            "header   header   header"
+            "mainbar  subbar   canvas";
+    }
+
+    #editor-header {
+        grid-area: header;
+    }
+
+    #editor-rail {
+        display: contents;
+    }
+
+    /* 1. Far-left main toolbar */
+    #toolbar {
+        grid-area: mainbar;
+        position: relative;
+        top: auto;
+        right: auto;
+        bottom: auto;
+        left: auto;
+        z-index: 900;
+
+        width: 92px;
+        height: 100%;
+        min-height: 0;
+
+        flex-direction: column;
+        align-items: stretch;
+
+        border-top: none;
+        border-right: 1px solid #303036;
+        box-shadow: none;
+    }
+
+    #toolbar-add {
+        width: 100%;
+        height: 68px;
+        flex: 0 0 68px;
+        padding: 0;
+        border-right: none;
+        border-bottom: 1px solid #303036;
+    }
+
+    #toolbar-add #add-img {
+        width: 56px;
+        height: 52px;
+    }
+
+    #toolbar-scroll {
+        width: 100%;
+        height: auto;
+        flex: 1 1 auto;
+        min-height: 0;
+
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 4px;
+        padding: 8px 6px;
+
+        overflow-x: hidden;
+        overflow-y: auto;
+        cursor: default;
+        touch-action: pan-y;
+    }
+
+    #toolbar-scroll > button {
+        width: 100%;
+        height: 64px;
+        flex: 0 0 64px;
+        gap: 5px;
+        padding: 6px 4px;
+    }
+
+    /* 2. Beside it: former top control bar as a vertical strip */
+    #canvas-zoom-controls {
+        grid-area: subbar;
+        position: relative;
+        top: auto;
+        right: auto;
+        left: auto;
+        z-index: 890;
+
+        width: 220px;
+        height: 100%;
+        min-height: 0;
+        flex: none;
+
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 14px 12px;
+
+        border-bottom: none;
+        border-right: 1px solid #303036;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    #canvas-zoom-controls .editor-control-group {
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    #canvas-zoom-controls .control-divider {
+        width: 100%;
+        height: 1px;
+        flex: 0 0 1px;
+        margin: 2px 0;
+    }
+
+    /* 3. Right side: centered canvas workspace */
+    #canvas-workspace {
+        grid-area: canvas;
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        min-height: 0;
+
+        display: flex;
+        align-items: center;
+        justify-content: center;
     }
 }

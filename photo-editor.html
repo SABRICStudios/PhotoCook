@@ -3,7 +3,7 @@
     <head>
          <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>PhotoCook</title>
+        <title>PhotoGrill</title>
         <link rel="stylesheet" href="css/photo-editor.css">
         <link rel="stylesheet" href="css/tool-css.css">
 
@@ -14,66 +14,168 @@
 
     </head> 
     <body>
-        <header>
-            <button id="back-btn" aria-label="Go Back">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="19" y1="12" x2="5" y2="12"></line>
-                    <polyline points="12 19 5 12 12 5"></polyline>
-                </svg>
-            </button>
-            <button id="export-btn">Export</button>
+
+        <header id="editor-header">
+
+            <div class="header-left">
+
+                <button id="back-btn" aria-label="Go Back" title="Go Back">
+                    <i data-lucide="arrow-left"></i>
+                </button>
+
+                <div class="header-brand">
+                    <span class="brand-name">PhotoGrill</span>
+                </div>
+
+            </div>
+
+            <div class="header-right">
+
+                <button id="export-btn">
+                    <i data-lucide="download"></i>
+                    <span>Export</span>
+                </button>
+
+            </div>
+
         </header>
+
+        
+        <div id="canvas-zoom-controls">
+
+            <div class="editor-control-group">
+
+                <button id="undo-btn" title="Undo" aria-label="Undo">
+                    <i data-lucide="undo-2"></i>
+                </button>
+
+                <button id="redo-btn" title="Redo" aria-label="Redo">
+                    <i data-lucide="redo-2"></i>
+                </button>
+
+            </div>
+
+            <span class="control-divider"></span>
+
+            <div class="editor-control-group">
+
+                <button id="canvas-toggle" title="Canvas Studio" aria-label="Toggle Canvas Studio">
+                    <i data-lucide="palette"></i>
+                    <span>Canvas</span>
+                </button>
+
+                <button id="layers-toggle" title="Layers" aria-label="Toggle Layers">
+                    <i data-lucide="layers"></i>
+                    <span>Layers</span>
+                </button>
+
+            </div>
+
+            <span class="control-divider"></span>
+
+            <div class="editor-control-group zoom-group">
+
+                <button id="zoom-out" title="Zoom Out" aria-label="Zoom Out">
+                    <i data-lucide="minus"></i>
+                </button>
+
+                <span id="zoom-level">100%</span>
+
+                <button id="zoom-in" title="Zoom In" aria-label="Zoom In">
+                    <i data-lucide="plus"></i>
+                </button>
+
+                <button id="zoom-fit" title="Fit Canvas" aria-label="Fit Canvas">
+                    <i data-lucide="maximize"></i>
+                    <span>Fit</span>
+                </button>
+
+            </div>
+
+            <span class="control-divider"></span>
+
+            <div class="editor-control-group">
+
+                <button id="pan-toggle" title="Pan Canvas" aria-label="Pan Canvas">
+                    <i data-lucide="hand"></i>
+                    <span>Pan</span>
+                </button>
+
+            </div>
+
+        </div>
+
+
         <div id="canvas-workspace">
             <div id="canvas-viewport">
                 <canvas id="canvas"></canvas>
             </div>
-                <div id="canvas-zoom-controls">
-                    <button id="undo-btn" title="Undo" aria-label="Undo">
-                        <i data-lucide="undo-2"></i>
-                    </button>
-
-                    <button id="redo-btn" title="Redo" aria-label="Redo">
-                        <i data-lucide="redo-2"></i>
-                    </button>
-
-                    <button id="canvas-toggle" title="Canvas" aria-label="Toggle Canvas Studio">
-                        <i data-lucide="palette"></i>
-                    </button>
-
-                    <button id="layers-toggle" title="Layers" aria-label="Toggle Layers">
-                        <i data-lucide="layers"></i>
-                    </button>
-                    <button id="zoom-out" title="Zoom Out">−</button>
-                    <span id="zoom-level">100%</span>
-                    <button id="zoom-in" title="Zoom In">+</button>
-                    <button id="zoom-fit" title="Fit Canvas">Fit</button>
-                    <button id="pan-toggle" title="Pan Canvas">✋</button>
-                    
-                </div>
         </div>
+
 
         <div id="toolbar">
 
-            <!-- Fixed button -->
             <div id="toolbar-add">
-                <button id="add-img">+</button>
+                <button id="add-img" title="Add Image" aria-label="Add Image">
+                    <i data-lucide="plus"></i>
+                </button>
             </div>
 
-            <!-- Scrollable buttons -->
             <div id="toolbar-scroll">
-                <button id="crop" class="tool-btn">Crop</button>
-                <button id="resize" class="tool-btn">Resize</button>
-                <button id="rotate" class="tool-btn">Rotate</button>
-                <button id="text" class="tool-btn">Text</button>
-                <button id="adjust" class="tool-btn">Adjust</button>
-                <button id="bg-remover" class="tool-btn">BG-Remover</button>
-                <button id="filter" class="tool-btn">Filter</button>
-                <button id="selection" class="tool-btn">Selection</button>
-                <button id="grading" class="tool-btn">Grading</button>
-                <button id="curves" class="tool-btn">Curves</button>
-            </div>
 
+                <button id="crop" class="tool-btn" title="Crop">
+                    <i data-lucide="crop"></i>
+                    <span>Crop</span>
+                </button>
+
+                <button id="resize" class="tool-btn" title="Resize">
+                    <i data-lucide="maximize-2"></i>
+                    <span>Resize</span>
+                </button>
+
+                <button id="rotate" class="tool-btn" title="Rotate">
+                    <i data-lucide="rotate-cw"></i>
+                    <span>Rotate</span>
+                </button>
+
+                <button id="text" class="tool-btn" title="Text">
+                    <i data-lucide="type"></i>
+                    <span>Text</span>
+                </button>
+
+                <button id="adjust" class="tool-btn" title="Adjust">
+                    <i data-lucide="sliders-horizontal"></i>
+                    <span>Adjust</span>
+                </button>
+
+                <button id="bg-remover" class="tool-btn" title="Background Remover">
+                    <i data-lucide="eraser"></i>
+                    <span>BG Remove</span>
+                </button>
+
+                <button id="filter" class="tool-btn" title="Filters">
+                    <i data-lucide="layers"></i>
+                    <span>Filters</span>
+                </button>
+
+                <button id="selection" class="tool-btn" title="Selection">
+                    <i data-lucide="mouse-pointer-2"></i>
+                    <span>Selection</span>
+                </button>
+
+                <button id="grading" class="tool-btn" title="Color Grading">
+                    <i data-lucide="palette"></i>
+                    <span>Grading</span>
+                </button>
+
+                <button id="curves" class="tool-btn" title="Curves">
+                    <i data-lucide="chart-spline"></i>
+                    <span>Curves</span>
+                </button>
+
+            </div>
         </div>
+
 
 
                    <!--Javascript area -->
