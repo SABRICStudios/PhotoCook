@@ -1,5 +1,3 @@
-
-/* PhotoCook — Export Module */
 (() => {
     'use strict';
 
@@ -286,8 +284,8 @@
             const width = exportCanvas.width;
             const height = exportCanvas.height;
             const prefix = settings.mode === 'image'
-                ? 'photocook-edited-image'
-                : 'photocook-design';
+                ? 'photogrill-edited-image'
+                : 'photogrill-design';
 
             const fileName = `${prefix}-${width}x${height}.${format.extension}`;
 
